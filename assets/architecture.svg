@@ -5,7 +5,7 @@
 <marker id="go" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#255476"/></marker>
 <marker id="back" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#a54829"/></marker>
 </defs><rect width="100%" height="100%" rx="16" fill="#f5f3ed"/>
-<g font-family="Arial, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">
 <text x="32" y="34" fill="#255476" font-size="16" font-weight="600">01   /   模型直接编辑、诊断与评估</text>
 <text x="1119" y="34" text-anchor="end" fill="#255476" font-size="15" font-weight="400">5 个母体组共 240 个母体 · 每组三轮 96 / 52 / 52 次评估</text>
 <g class="step"><rect x="27" y="58" width="252" height="182" rx="12" fill="#ffffff" stroke="#bdcdd8"/>
@@ -56,6 +56,5 @@
 <path d="M1049 266V334" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
 <path d="M406 337V266H115V243" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
 <path d="M716 337V243" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
-<path d="M1049 300v22" stroke="#f5f3ed" stroke-width="5"/>
-<text x="1119" y="316" text-anchor="end" fill="#a54829" font-size="15" font-weight="400">虚线仅传递同一策略的反馈，名单冻结前不读新颖性参考库</text>
+<text x="882.5" y="316" text-anchor="middle" fill="#a54829" font-size="13" font-weight="400">虚线仅传同策略反馈，冻结前不读参考库</text>
 </g></svg>

@@ -5,7 +5,7 @@
 <marker id="go" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#255476"/></marker>
 <marker id="back" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#a54829"/></marker>
 </defs><rect width="100%" height="100%" rx="16" fill="#f5f3ed"/>
-<g font-family="Arial, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">
+<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">
 <text x="32" y="34" fill="#255476" font-size="16" font-weight="600">01   /   模型直接编辑、诊断与评估</text>
 <g class="step"><rect x="39" y="53" width="299" height="137" rx="12" fill="#ffffff" stroke="#bdcdd8"/>
 <g transform="translate(57 67)" fill="white" stroke="#255476" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M1 13 15 2 30 12 15 26Z M1 13 15 15 30 12 M15 2V26"/><circle cx="1" cy="13" r="3"/><circle cx="15" cy="2" r="3"/><circle cx="30" cy="12" r="3"/><circle cx="15" cy="26" r="3"/></g>
@@ -55,5 +55,5 @@
 <path d="M352 823V1000H339" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
 <path d="M39 823H12V118H37" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
 <path d="M39 1001H24V451H37" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
-<text x="27" y="1104" fill="#a54829" font-size="12.4" font-weight="400">虚线仅传递同一策略的反馈，名单冻结前不读新颖性参考库</text>
+<text x="189.0" y="1104" text-anchor="middle" fill="#a54829" font-size="13" font-weight="400">虚线仅传同策略反馈，冻结前不读参考库</text>
 </g></svg>

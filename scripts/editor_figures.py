@@ -87,11 +87,11 @@ ICONS = (
 )
 
 
-def caption(x, y, text, size, color, *, bold=False, right=False):
+def caption(x, y, text, size, color, *, bold=False, anchor="start"):
     """Place one diagram label at its reference baseline."""
-    anchor = ' text-anchor="end"' if right else ""
+    alignment = f' text-anchor="{anchor}"' if anchor != "start" else ""
     return (
-        f'<text x="{x}" y="{y}"{anchor} fill="{color}" font-size="{size}" '
+        f'<text x="{x}" y="{y}"{alignment} fill="{color}" font-size="{size}" '
         f'font-weight="{600 if bold else 400}">{escape(text)}</text>'
     )
 
@@ -118,7 +118,7 @@ def architecture(mobile):
         '<marker id="go" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#255476"/></marker>',
         '<marker id="back" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#a54829"/></marker>',
         '</defs><rect width="100%" height="100%" rx="16" fill="#f5f3ed"/>',
-        '<g font-family="Arial, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">',
+        '<g font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">',
         caption(32, 34, "01   /   模型直接编辑、诊断与评估", 16, BLUE, bold=True),
     ]
     if not mobile:
@@ -129,7 +129,7 @@ def architecture(mobile):
                 "5 个母体组共 240 个母体 · 每组三轮 96 / 52 / 52 次评估",
                 15,
                 BLUE,
-                right=True,
+                anchor="end",
             )
         )
     for i, (heading, *lines) in enumerate(STEPS):
@@ -182,7 +182,7 @@ def architecture(mobile):
             )
         parts.append("</g>")
 
-    # 跨桥表示通路相交但不合流。右侧注记处留出断口，避免虚线穿字。
+    # 跨桥表示通路相交但不合流。
     if mobile:
         paths = (
             "M188 688V706H352V823H339",
@@ -198,16 +198,12 @@ def architecture(mobile):
             "M716 337V243",
         )
     parts.extend(connector(path, True) for path in paths)
-    notice = "虚线仅传递同一策略的反馈，名单冻结前不读新颖性参考库"
-    if mobile:
-        parts.append(caption(27, 1104, notice, 12.4, CLAY))
-    else:
-        parts.extend(
-            [
-                '<path d="M1049 300v22" stroke="#f5f3ed" stroke-width="5"/>',
-                caption(1119, 316, notice, 15, CLAY, right=True),
-            ]
-        )
+    # 桌面注记居于两条反馈线之间，竖版注记居于画布底部。
+    center = width / 2 if mobile else (716 + 1049) / 2
+    notice = "虚线仅传同策略反馈，冻结前不读参考库"
+    parts.append(
+        caption(center, 1104 if mobile else 316, notice, 13, CLAY, anchor="middle")
+    )
     parts.append("</g></svg>")
     return "\n".join(parts) + "\n"
 

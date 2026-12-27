@@ -89,6 +89,45 @@ class ReceiptTests(unittest.TestCase):
             self.assertEqual(len(r["checks"]), 5)
             self.assertFalse(any(r["checks"].values()))
 
+    def test_readme(self):
+        """Keep the public overview concise and send implementation details to the guide."""
+        readme = (ROOT / "README.md").read_text()
+        self.assertNotRegex(readme, INTERNAL_TERMS)
+        self.assertNotRegex(readme, r"\bv\d+(?:\.\d+)?\b|--track|--allow-paid")
+        self.assertNotRegex(
+            readme,
+            r"(?i)[$＄]|美元|美金|费用|价格|计费|付费|收费|开销|成本|费率|单价|支出|账单|"
+            r"usd|dollars?|pricing|prices?|costs?|billing|"
+            r"14\.98|15\.03|5\.33|13\.76|11\.37|46\.61|16\.04",
+        )
+        lines = readme.splitlines()
+        self.assertLessEqual(len(lines), 100)
+        self.assertEqual(
+            [line[3:] for line in lines if line.startswith("## ")],
+            [
+                "Introduction",
+                "Architecture",
+                "Results",
+                "Interactive Report",
+                "Quick Start",
+                "Documentation & Structure",
+                "References",
+                "License",
+            ],
+        )
+        self.assertIn("[CrystalScout](https://github.com/tr1v1a1/CrystalScout)", readme)
+        self.assertIn('src="assets/architecture.svg"', readme)
+        self.assertIn('srcset="assets/architecture-mobile.svg"', readme)
+        self.assertIn("bash generate.sh --demo", readme)
+        results = readme.split("## Results\n", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual(sum(line.startswith("|") for line in lines), 5)
+        self.assertEqual(results.count("\n- "), 3)
+        guide = (ROOT / "docs/USAGE.md").read_text()
+        matrix = guide.split("## 复现范围\n", 1)[1].split("\n## ", 1)[0]
+        for task in ("产物核验", "报告重建", "工作流重跑", "历史精确复现"):
+            self.assertIn(f"| {task}（", matrix)
+            self.assertNotIn(f"| {task}（", readme)
+
     def test_local_links(self):
         """Resolve every internal link and validate document identifiers."""
         text = REPORT.read_text()
@@ -355,13 +394,51 @@ CHECK_FIGURE = """([xml, name]) => {
         figure.querySelectorAll('path[marker-end="url(#go)"]').length!==3 ||
         figure.querySelectorAll(':scope > rect[fill="#f5f3ed"]').length!==1)
       failures.push('architecture');
+    const scale = bounds.width / figure.viewBox.baseVal.width;
+    const pad = (r,p) => ({x:r.x-p, y:r.y-p, w:r.w+2*p, h:r.h+2*p});
+    const headings = boxes('svg > g > text');
     for (const group of groups) {
       const frame = box(group.querySelector('rect'));
       const icon = group.querySelector('g[transform]');
       if (icon && !contains(frame,box(icon))) failures.push(['icon',box(icon)]);
+      for (const title of headings)
+        if (intersects(pad(frame,scale),title)) failures.push(['heading',title]);
       for (const label of group.querySelectorAll('text')) {
-        if (!contains(frame,box(label))) failures.push(['module',label.textContent]);
-        if (icon && intersects(box(icon),box(label))) failures.push(['icon label',label.textContent]);
+        if (!contains(pad(frame,-scale),box(label))) failures.push(['module',label.textContent]);
+        if (icon && intersects(pad(box(icon),scale),box(label))) failures.push(['icon label',label.textContent]);
+      }
+    }
+    // 在原图坐标下检查连线。按 1 像素采样，计入半线宽、采样误差和箭头范围。
+    const labels = [...figure.querySelectorAll('text')].map(el=>({
+      label:el.textContent, rect:el.getBBox()
+    }));
+    const touches = (pt,r,p)=>pt.x>=r.x-p && pt.x<=r.x+r.width+p &&
+                                pt.y>=r.y-p && pt.y<=r.y+r.height+p;
+    for (const path of figure.querySelectorAll('path[marker-end]')) {
+      const length = path.getTotalLength(), stroke = Number(path.getAttribute('stroke-width'));
+      const marker = figure.querySelector(path.getAttribute('marker-end').slice(4,-1));
+      const radius = stroke * Math.max(marker.markerWidth.baseVal.value,marker.markerHeight.baseVal.value);
+      const tip = path.getPointAtLength(length);
+      for (const {label,rect} of labels)
+        if (touches(tip,rect,radius)) failures.push(['arrow',label]);
+      for (let i=0; i<=length; i++) {
+        const pt = path.getPointAtLength(i);
+        const hit = labels.find(t=>touches(pt,t.rect,stroke/2+.5));
+        if (hit) { failures.push(['connector',hit.label]); break; }
+      }
+    }
+    const note = labels.find(t=>t.label.startsWith('虚线'));
+    if (!note) failures.push('missing feedback label');
+    else if (name==='architecture') {
+      // 两条竖直虚线之间的净距从笔画内缘算起，不能用背景色遮挡碰撞。
+      const sides = [...figure.querySelectorAll('path[stroke-dasharray]')]
+        .filter(p=>p.getBBox().width===0).sort((a,b)=>a.getBBox().x-b.getBBox().x);
+      if (sides.length!==2) failures.push('feedback lines');
+      else {
+        const [left,right] = sides.map((p,i)=>p.getBBox().x +
+          (i ? -1 : 1) * Number(p.getAttribute('stroke-width'))/2);
+        const a = note.rect.x-left, b = right-note.rect.x-note.rect.width;
+        if (Math.min(a,b)<24 || Math.abs(a-b)>1) failures.push(['feedback gaps',a,b]);
       }
     }
   }
@@ -625,9 +702,7 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(paragraphs.count(), 3)
         rendered = paragraphs.all_inner_texts()
         readme = (ROOT / "README.md").read_text()
-        introduction = readme.split("## Introduction\n", 1)[1].split(
-            "## Companion Project", 1
-        )[0]
+        introduction = readme.split("## Introduction\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual(rendered, introduction.strip().replace("**", "").split("\n\n"))
         for phrase, paragraph in (
             ("拓扑晶体的逆向设计", 0),
@@ -737,10 +812,17 @@ class BrowserTests(unittest.TestCase):
             "稳定性与拓扑分类均基于代理模型预测",
         ):
             self.assertIn(phrase, text)
-        core = readme.split("### 核心指标", 1)[1].split("### 保存胞分类", 1)[0]
-        self.assertIn("CHGNet 和 XBERT 的代理预测", core)
-        self.assertIn("固定的 Materials Project 相图", core)
-        self.assertIn("冻结后使用 5,000 条参考记录", core)
+        core = readme.split("## Results\n", 1)[1].split("\n## ", 1)[0]
+        for phrase in (
+            "代理评估",
+            "chgnet==0.4.2",
+            "CHGNet 0.3.0 权重",
+            "固定的 Materials Project（MP）相图",
+            "XBERT",
+            "拓扑三分类",
+            "冻结后使用 5,000 条参考记录核验新颖性",
+        ):
+            self.assertIn(phrase, core)
 
     def curve_axis(self, page, selector, field):
         """Check tick clearance and the common 1,000-count scale against actual hits."""

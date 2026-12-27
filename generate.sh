@@ -62,6 +62,7 @@ usage() {
     '--API setup'               'Manage .api.env (0600). Aliases: --setup-api, --api-setup' \
     ''                          '--from-env, --show, --clear or --test (billable)' \
     '--smoke-test'              'Probe the MP and static instruments after setup.' \
+    '--demo'                    'Run the open heuristic locally on one root for one round.' \
     '--run --help'              'Search options. v5_react and v6_fusion require --allow-paid.' \
     ''                          'no_llm_open and no_llm_rule run without an API.' \
     '--verify'                  'Audit public results, links and report reproducibility.' \
@@ -80,6 +81,15 @@ case "$mode" in
   --setup) mode=--init ;;
   --check) mode=--verify ;;
   --init|--setup-resources|--check-env|--API|--setup-api|--api-setup) ;;
+  --demo)
+    # 固定为单母体、单轮的本地对照，额外参数不能覆盖策略。
+    if (($#)); then
+      printf '%s\n' 'The demo accepts no options. See --run --help for custom searches.' >&2
+      exit 2
+    fi
+    mode=--run
+    set -- --track no_llm_open --pool 1 --roots 1 --waves 1
+    ;;
   --smoke-test|--run|--build-report|--verify|--test|--test-report) ;;
   *) usage >&2; exit 2 ;;
 esac

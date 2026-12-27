@@ -132,7 +132,7 @@ def links():
     for doc in [Path("README.md"), *Path("docs").glob("*.md")]:
         content = doc.read_text()
         urls = re.findall(r"\]\(([^)]+)\)", content)
-        urls += re.findall(r"""\b(?:href|src)=["']([^"']+)["']""", content)
+        urls += re.findall(r"""\b(?:href|src|srcset)=["']([^"']+)["']""", content)
         for url in urls:
             parts = urlsplit(url)
             if parts.scheme == "https":
@@ -166,52 +166,92 @@ def check(s, vals):
     assert list(map(str, vals)) in rows(s), vals
 
 
+def outcome_counts(seats):
+    """Reconcile public strategy summaries with individual evaluations."""
+    metrics = ("T", "deep_T", "I", "K", "TI_fill", "Qrob")
+    seats = read(N, "seats")
+    summary = {}
+    for row in read(N, "summary"):
+        scope, arm = row["pool"], row["arm"]
+        group = [s for s in seats if s["arm"] == arm and scope in ("all", s["pool"])]
+        counts = {k: int(row[k]) for k in (*metrics, "budget", "F", "empty")}
+        # 产率的分母包含未用名额，逐次评估记录只覆盖实际执行的部分。
+        assert counts["budget"] == (1000 if scope == "all" else 200), (scope, arm)
+        assert counts["F"] == len(group) == counts["budget"] - counts["empty"]
+        for key in metrics:
+            total = sum(s[key] == "True" for s in group)
+            assert counts[key] == total, (scope, arm, key)
+        summary[scope, arm] = counts
+    assert len(summary) == 19
+    return summary
+
+
 def readme_results(text):
-    """Rebuild both README comparisons from public outcomes and measured charges."""
-    summary = {(r["pool"], r["arm"]): r for r in read(N, "summary")}
-    costs = {(r["scope"], r["arm"]): r for r in read(F, "resources")}
-    names = {
-        "no_llm_open": "开放启发式",
-        "no_llm_rule": "化学替位",
-        "v4_clean": "单轮编辑",
-        "v5_react": "闭环编辑",
-    }
-    controls = ("no_llm_open", "no_llm_rule")
-    for title, scope, arms in (
-        ("五池对照", "all", (*controls, "v5_react")),
-        ("池 3 四轨对照", "pool3", (*controls, "v4_clean", "v5_react")),
+    """Check the short comparison and its three conclusions against public records."""
+    assert text.count("## Results\n") == 1
+    section = text.split("## Results\n", 1)[1].split("\n## ", 1)[0].replace("**", "")
+    seats = read(N, "seats")
+    summary = outcome_counts(seats)
+    expected = [
+        ["策略", "严格拓扑 S.U.N.（产率）", "深稳候选", "高置信候选", "新骨架代表"]
+    ]
+    for arm, name in (
+        ("no_llm_open", "开放启发式"),
+        ("no_llm_rule", "化学替位"),
+        ("v5_react", "闭环编辑"),
     ):
-        marker = "### " + title
-        assert text.count(marker) == 1, title
-        section = text.split(marker, 1)[1].split("\n##", 1)[0]
-        table = rows(section)
-        header = (
-            ["轨道", "严格命中（预算产率）", "深稳命中", "Q_rob", "新骨架 K"]
-            if scope == "all"
-            else ["轨道", "严格命中 / 200", "深稳命中"]
-        )
-        assert len(table) == len(arms) + 1, title
-        assert table[0] == [*header, "API 美元/千次评估"], title
-        for arm, cells in zip(arms, table[1:], strict=True):
-            r = summary[scope, arm]
-            # 两张表都按预算计算产率，五池化学替位另列实际派发口径。
-            hits, budget, sent = (int(r[k]) for k in ("T", "budget", "F"))
-            assert budget - sent == int(r["empty"]), (scope, arm)
-            assert budget == (1000 if scope == "all" else 200), (scope, arm)
-            if scope == "all" and arm == "no_llm_rule":
-                actual = f"{hits}/{sent:,}（{hits / sent:.1%}）"
-                assert actual in section, (title, arm, actual)
-            usd = 0 if arm in controls else float(costs[scope, arm]["usd_per_1000_F"])
-            expected = [
-                f"{names[arm]} `{arm}`",
-                f"{hits}/{budget:,}（{hits / budget:.1%}）",
-                r["deep_T"],
-            ]
-            if scope == "all":
-                expected.extend([r["Qrob"], r["K"]])
-            expected.append(f"{usd:.2f}")
-            assert cells == expected, (title, arm, cells, expected)
-    print("README five-pool and pool 3 comparisons (3 + 4 rows) OK")
+        r = summary["all", arm]
+        hits, budget = r["T"], r["budget"]
+        rate = f"{hits}/{budget:,} ({hits / budget:.1%})"
+        expected.append([name, rate, str(r["deep_T"]), str(r["I"]), str(r["K"])])
+    assert rows(section) == expected, (rows(section), expected)
+    rule, closed = summary["all", "no_llm_rule"], summary["all", "v5_react"]
+    delta = 100 * (closed["T"] - rule["T"]) / closed["budget"]
+    assert f"{closed['budget']:,} 次正式评估预算" in section
+    assert f"化学替位实际评估了 {rule['F']} 次" in section
+    assert f"{delta:+.2f} 个百分点" in section
+
+    # 保存胞分类来自终轮表，磁矩仅在晶胞记录中提供，按评估编号匹配。
+    final = [s for s in read(F, "seats") if s["arm"] == "v5_react"]
+    strict = [s for s in final if s["T"] == "True"]
+    ids = {s["id"] for s in strict}
+    assert len(ids) == closed["T"]
+    assert ids == {
+        s["id"] for s in seats if s["arm"] == "v5_react" and s["T"] == "True"
+    }
+    saved = Counter(s["saved"] for s in strict)
+    assert set(saved) == {"TI_or_TCI", "TSM"}
+    filled = [s for s in strict if s["TI_fill"] == "True"]
+    assert len(filled) == closed["TI_fill"]
+    assert all(s["saved"] == "TI_or_TCI" for s in filled)
+    raw = Path("data/crystals.js").read_text()
+    data = json.loads(raw.removeprefix("window.CRYSTALS = ").removesuffix(";\n"))
+    records = data["rows"]
+    moments = {r["id"]: r["moment"] for r in records}
+    assert len(moments) == len(records)
+    low = sum(moments[key] < 0.10 for key in ids)
+    # 分类全表移到终轮附录，与首页共用同一批评估编号。
+    appendix = Path("docs/EDITOR_V5_FINAL.md").read_text().split("### 保存胞分类", 1)[1]
+    totals = Counter(s["saved"] for s in final)
+    for key, label in (("TI_or_TCI", "TI/TCI"), ("TSM", "TSM"), ("trivial", "Trivial")):
+        check(appendix, [label, totals[key], saved[key]])
+    assert f"{len(strict)} 个严格命中" in section
+    assert f"{saved['TI_or_TCI']} 个 TI/TCI（{len(filled)} 个填充相容）" in section
+    assert f"{saved['TSM']} 个 TSM" in section
+    assert f"低磁矩命中共 {low} 个" in section
+
+    # 单轮与闭环只在第 3 组配对，浅稳增量需扣除深稳增量。
+    a, b = summary["pool3", "v4_clean"], summary["pool3", "v5_react"]
+    deep = b["deep_T"] - a["deep_T"]
+    shallow = b["T"] - a["T"] - deep
+    assert "第 3 组母体" in section
+    assert f"闭环编辑比单轮编辑多获得 {b['T'] - a['T']} 个严格命中" in section
+    assert f"{a['T']}/{a['budget']} → {b['T']}/{b['budget']}" in section
+    assert f"浅稳区净增 {shallow} 个" in section
+    assert f"深稳区仅增 {deep} 个（{a['deep_T']} → {b['deep_T']}）" in section
+    reference = sum(int(r["before"]) for r in read(F, "purge"))
+    assert f"冻结后使用 {reference:,} 条参考记录" in section
+    print("README comparison, saved-cell classes, moments and paired gains OK")
 
 
 # ===========================================================

@@ -498,6 +498,27 @@ class EntryPoints(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "figure.svg"):
                 build_report.main()
 
+    def test_demo_dispatch(self):
+        """Check the README example without starting a search or opening credentials."""
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "generate.sh"
+            script.write_bytes((REPO_ROOT / "generate.sh").read_bytes())
+            # 在隔离目录用 echo 替代解释器，只检查实际转发的参数。
+            command = ["bash", str(script), "--demo"]
+            env = {"PYTHON_BIN": "echo"}
+            output = subprocess.check_output(command, env=env, text=True)
+            self.assertEqual(
+                output.split(),
+                "-m crystal_editor --track no_llm_open --pool 1 --roots 1 --waves 1".split(),
+            )
+            override = subprocess.run(
+                [*command, "--track", "v5_react", "--allow-paid"],
+                env=env,
+                capture_output=True,
+            )
+            self.assertEqual(override.returncode, 2)
+            self.assertFalse(override.stdout)
+
     def test_safe_defaults_and_waves(self):
         """Require explicit authorization and verify wave budgets."""
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
