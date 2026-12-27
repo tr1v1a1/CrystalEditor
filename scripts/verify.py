@@ -170,34 +170,46 @@ def readme_results(text):
     """Rebuild both README comparisons from public outcomes and measured charges."""
     summary = {(r["pool"], r["arm"]): r for r in read(N, "summary")}
     costs = {(r["scope"], r["arm"]): r for r in read(F, "resources")}
+    names = {
+        "no_llm_open": "开放启发式",
+        "no_llm_rule": "化学替位",
+        "v4_clean": "单轮编辑",
+        "v5_react": "闭环编辑",
+    }
     controls = ("no_llm_open", "no_llm_rule")
-    header = [
-        "轨道", "T / 预算", "实派 F", "空席", "T/F", "深稳 T",
-        "I", "Q_rob", "TI_fill", "K", "API 美元/千 F",
-    ]
     for title, scope, arms in (
-        ("五池受控主对照", "all", (*controls, "v5_react")),
-        ("同池四轨受控阶梯", "pool3", (*controls, "v4_clean", "v5_react")),
+        ("五池对照", "all", (*controls, "v5_react")),
+        ("池 3 四轨对照", "pool3", (*controls, "v4_clean", "v5_react")),
     ):
         marker = "### " + title
         assert text.count(marker) == 1, title
-        table = rows(text.split(marker)[1].split("\n##", 1)[0])
-        assert len(table) == len(arms) + 1 and table[0] == header, title
+        section = text.split(marker, 1)[1].split("\n##", 1)[0]
+        table = rows(section)
+        header = (
+            ["轨道", "严格命中（预算产率）", "深稳命中", "Q_rob", "新骨架 K"]
+            if scope == "all"
+            else ["轨道", "严格命中 / 200", "深稳命中"]
+        )
+        assert len(table) == len(arms) + 1, title
+        assert table[0] == [*header, "API 美元/千次评估"], title
         for arm, cells in zip(arms, table[1:], strict=True):
             r = summary[scope, arm]
-            # 空席对预算产率贡献零命中，实派产率只用实际派发数作分母。
+            # 两张表都按预算计算产率，五池化学替位另列实际派发口径。
             hits, budget, sent = (int(r[k]) for k in ("T", "budget", "F"))
             assert budget - sent == int(r["empty"]), (scope, arm)
+            assert budget == (1000 if scope == "all" else 200), (scope, arm)
+            if scope == "all" and arm == "no_llm_rule":
+                actual = f"{hits}/{sent:,}（{hits / sent:.1%}）"
+                assert actual in section, (title, arm, actual)
             usd = 0 if arm in controls else float(costs[scope, arm]["usd_per_1000_F"])
             expected = [
-                f"`{arm}`",
-                f"{hits}/{budget:,} · {hits / budget:.1%}",
-                f"{sent:,}",
-                r["empty"],
-                f"{hits / sent:.1%}",
-                *[r[k] for k in ("deep_T", "I", "Qrob", "TI_fill", "K")],
-                f"{usd:.2f}",
+                f"{names[arm]} `{arm}`",
+                f"{hits}/{budget:,}（{hits / budget:.1%}）",
+                r["deep_T"],
             ]
+            if scope == "all":
+                expected.extend([r["Qrob"], r["K"]])
+            expected.append(f"{usd:.2f}")
             assert cells == expected, (title, arm, cells, expected)
     print("README five-pool and pool 3 comparisons (3 + 4 rows) OK")
 
