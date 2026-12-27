@@ -16,7 +16,7 @@ CrystalEditor 让大语言模型直接编写编辑程序，姐妹项目 [Crystal
 
 <p align="center">
   <picture>
-    <source media="(max-width: 680px)" srcset="assets/architecture-mobile.svg">
+    <source media="(max-width: 1023px)" srcset="assets/architecture-mobile.svg">
     <img src="assets/architecture.svg" width="960" alt="从编辑提案、诊断和筛选到结构弛豫与跨轮反馈">
   </picture>
 </p>

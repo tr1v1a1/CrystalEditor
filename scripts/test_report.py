@@ -117,7 +117,11 @@ class ReceiptTests(unittest.TestCase):
         )
         self.assertIn("[CrystalScout](https://github.com/tr1v1a1/CrystalScout)", readme)
         self.assertIn('src="assets/architecture.svg"', readme)
-        self.assertIn('srcset="assets/architecture-mobile.svg"', readme)
+        # GitHub 在平板宽度也会显示侧栏，正文最窄时只剩约 406 px。
+        self.assertIn(
+            'media="(max-width: 1023px)" srcset="assets/architecture-mobile.svg"',
+            readme,
+        )
         self.assertIn("bash generate.sh --demo", readme)
         results = readme.split("## Results\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual(sum(line.startswith("|") for line in lines), 5)
@@ -438,7 +442,8 @@ CHECK_FIGURE = """([xml, name]) => {
         const [left,right] = sides.map((p,i)=>p.getBBox().x +
           (i ? -1 : 1) * Number(p.getAttribute('stroke-width'))/2);
         const a = note.rect.x-left, b = right-note.rect.x-note.rect.width;
-        if (Math.min(a,b)<24 || Math.abs(a-b)>1) failures.push(['feedback gaps',a,b]);
+        // GitHub 在 1024 px 视口中图宽为 582 px，按更窄的半幅图检查。
+        if (Math.min(a,b)/2<24 || Math.abs(a-b)>1) failures.push(['feedback gaps',a,b]);
       }
     }
   }
