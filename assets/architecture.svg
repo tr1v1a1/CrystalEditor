@@ -1,1 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 1060 340" width="1060" height="340" font-family="Arial,Noto Sans CJK SC,sans-serif"><title>母体晶胞编辑、评估与跨波反馈</title><rect x="2" y="2" width="328" height="150" rx="12" fill="#f5f4ee"/><circle cx="39" cy="40" r="17" fill="#141413"/><text x="39" y="45" fill="#ffffff" font-size="15" font-weight="650" text-anchor="middle">1</text><text x="70" y="48" fill="#141413" font-size="21" font-weight="650" text-anchor="start">表征母体晶胞</text><text x="24" y="90" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">读取晶格、元素与分数坐标</text><text x="24" y="120" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">识别对称等价位点和局部配位</text><path d="M335 77h25m-6 -6l6 6 -6 6" fill="none" stroke="#8c8275" stroke-linecap="round" stroke-width="2"/><rect x="366" y="2" width="328" height="150" rx="12" fill="#fbefe9"/><circle cx="403" cy="40" r="17" fill="#b4532f"/><text x="403" y="45" fill="#ffffff" font-size="15" font-weight="650" text-anchor="middle">2</text><text x="434" y="48" fill="#141413" font-size="21" font-weight="650" text-anchor="start">编写编辑程序</text><text x="388" y="90" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">每个母体提出十个首稿</text><text x="388" y="120" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">可替换位点、改变晶格或新建晶胞</text><path d="M699 77h25m-6 -6l6 6 -6 6" fill="none" stroke="#8c8275" stroke-linecap="round" stroke-width="2"/><rect x="730" y="2" width="328" height="150" rx="12" fill="#f5f4ee"/><circle cx="767" cy="40" r="17" fill="#141413"/><text x="767" y="45" fill="#ffffff" font-size="15" font-weight="650" text-anchor="middle">3</text><text x="798" y="48" fill="#141413" font-size="21" font-weight="650" text-anchor="start">诊断与静态预测</text><text x="752" y="90" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">四种仪器核对几何、配比与相图</text><text x="752" y="120" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">再预测静态能量和三种晶胞分类</text><path d="M894 157v24m-6 -6l6 6 6 -6" fill="none" stroke="#8c8275" stroke-linecap="round" stroke-width="2"/><rect x="730" y="188" width="328" height="150" rx="12" fill="#fbefe9"/><circle cx="767" cy="226" r="17" fill="#b4532f"/><text x="767" y="231" fill="#ffffff" font-size="15" font-weight="650" text-anchor="middle">4</text><text x="798" y="234" fill="#141413" font-size="21" font-weight="650" text-anchor="start">选择性复审</text><text x="752" y="276" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">保留满足静态保护条件的首稿</text><text x="752" y="306" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">每次复审最多改写三个候选</text><path d="M725 263h-25m6 -6l-6 6 6 6" fill="none" stroke="#8c8275" stroke-linecap="round" stroke-width="2"/><rect x="366" y="188" width="328" height="150" rx="12" fill="#f5f4ee"/><circle cx="403" cy="226" r="17" fill="#141413"/><text x="403" y="231" fill="#ffffff" font-size="15" font-weight="650" text-anchor="middle">5</text><text x="434" y="234" fill="#141413" font-size="21" font-weight="650" text-anchor="start">分配正式评估席</text><text x="388" y="276" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">同波候选按静态结果共同排序</text><text x="388" y="306" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">约一成用于探索，每个母体至多四席</text><path d="M361 263h-25m6 -6l-6 6 6 6" fill="none" stroke="#8c8275" stroke-linecap="round" stroke-width="2"/><rect x="2" y="188" width="328" height="150" rx="12" fill="#fbefe9"/><circle cx="39" cy="226" r="17" fill="#b4532f"/><text x="39" y="231" fill="#ffffff" font-size="15" font-weight="650" text-anchor="middle">6</text><text x="70" y="234" fill="#141413" font-size="21" font-weight="650" text-anchor="start">弛豫与反馈</text><text x="24" y="276" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">记录能量、力及对称性分类</text><text x="24" y="306" fill="#3d3d3a" font-size="16" font-weight="400" text-anchor="start">下波可从母体或已弛豫子代续编</text><path d="M166 182v-24m-6 6l6 -6 6 6" fill="none" stroke="#b4532f" stroke-linecap="round" stroke-width="2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152 532" width="1152" height="532" role="img" aria-labelledby="t d">
+<title id="t">CrystalEditor 晶体编辑与跨轮反馈</title>
+<desc id="d">5 个母体组共 240 个母体，每组三轮分别安排 96、52、52 次评估。模型直接编写并修订编辑程序，搜索反馈仅在同一策略内传递，名单冻结后独立盲评。</desc>
+<defs>
+<marker id="go" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#255476"/></marker>
+<marker id="back" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#a54829"/></marker>
+</defs><rect width="100%" height="100%" rx="16" fill="#f5f3ed"/>
+<g font-family="Arial, Noto Sans CJK SC, sans-serif" text-rendering="geometricPrecision">
+<text x="32" y="34" fill="#255476" font-size="16" font-weight="600">01   /   模型直接编辑、诊断与评估</text>
+<text x="1119" y="34" text-anchor="end" fill="#255476" font-size="15" font-weight="400">5 个母体组共 240 个母体 · 每组三轮 96 / 52 / 52 次评估</text>
+<g class="step"><rect x="27" y="58" width="252" height="182" rx="12" fill="#ffffff" stroke="#bdcdd8"/>
+<g transform="translate(45 72)" fill="white" stroke="#255476" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M1 13 15 2 30 12 15 26Z M1 13 15 15 30 12 M15 2V26"/><circle cx="1" cy="13" r="3"/><circle cx="15" cy="2" r="3"/><circle cx="30" cy="12" r="3"/><circle cx="15" cy="26" r="3"/></g>
+<text x="90" y="94" fill="#255476" font-size="20" font-weight="600">编辑程序提案</text>
+<text x="45" y="139" fill="#343f45" font-size="16" font-weight="400">读取母体与其弛豫记录</text>
+<text x="45" y="172" fill="#343f45" font-size="16" font-weight="400">LLM 直接编写十个编辑首稿</text>
+<text x="45" y="205" fill="#343f45" font-size="16" font-weight="400">修改占位、坐标、晶格或建胞</text>
+</g>
+<path d="M279 149h25" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#255476" marker-end="url(#go)"/>
+<g class="step"><rect x="307" y="58" width="252" height="182" rx="12" fill="#ffffff" stroke="#bdcdd8"/>
+<g transform="translate(325 72)" fill="white" stroke="#255476" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M0 8 19 8 29 1 11 1Z M0 8V27H19L29 20V1 M19 8V27 M6 4V15 M1 10 6 15 11 10"/><circle cx="18" cy="17" r="4" fill="#c96c49"/></g>
+<text x="370" y="94" fill="#255476" font-size="20" font-weight="600">程序执行与修订</text>
+<text x="325" y="139" fill="#343f45" font-size="16" font-weight="400">九种编辑原语执行结构变换</text>
+<text x="325" y="172" fill="#343f45" font-size="16" font-weight="400">四项静态诊断检查编辑风险</text>
+<text x="325" y="205" fill="#343f45" font-size="16" font-weight="400">保护合格首稿并修订问题稿</text>
+</g>
+<path d="M559 149h25" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#255476" marker-end="url(#go)"/>
+<g class="step"><rect x="587" y="58" width="252" height="182" rx="12" fill="#ffffff" stroke="#bdcdd8"/>
+<g transform="translate(605 72)" fill="white" stroke="#255476" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M0 1V28H31 M6 23V14H10V23Z M15 23V8H19V23Z M24 23V1H28V23Z"/></g>
+<text x="650" y="94" fill="#255476" font-size="20" font-weight="600">静态筛选与排序</text>
+<text x="605" y="139" fill="#343f45" font-size="16" font-weight="400">CHGNet · XBERT 静态评分</text>
+<text x="605" y="172" fill="#343f45" font-size="16" font-weight="400">同轮候选统一分配评估名额</text>
+<text x="605" y="205" fill="#343f45" font-size="16" font-weight="400">约一成探索 · 每母体限四次</text>
+</g>
+<path d="M839 149h25" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#255476" marker-end="url(#go)"/>
+<g class="step"><rect x="867" y="58" width="252" height="182" rx="12" fill="#ffffff" stroke="#bdcdd8"/>
+<g transform="translate(885 72)" fill="white" stroke="#255476" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="3" width="23" height="22" rx="4"/><path d="M10 3V0 M15 3V0 M21 3V0 M10 25V29 M15 25V29 M21 25V29 M0 9H4 M0 14H4 M0 19H4 M27 9H31 M27 14H31 M27 19H31 M10 10H21V18H10Z"/></g>
+<text x="930" y="94" fill="#255476" font-size="20" font-weight="600">弛豫与终评</text>
+<text x="885" y="139" fill="#343f45" font-size="16" font-weight="400">CHGNet 弛豫与单点力核验</text>
+<text x="885" y="172" fill="#343f45" font-size="16" font-weight="400">MP 分解能与磁矩诊断</text>
+<text x="885" y="205" fill="#343f45" font-size="16" font-weight="400">名单冻结后核验两类新颖性</text>
+</g>
+<text x="27" y="316" fill="#a54829" font-size="16" font-weight="600">02   /   跨轮记忆更新与盲评隔离</text>
+<g class="memory"><rect x="27" y="337" width="532" height="164" rx="12" fill="#fff9f4" stroke="#dcb8a4"/>
+<text x="43" y="371" fill="#a54829" font-size="20" font-weight="600">纵向记忆　同一策略与母体</text>
+<text x="43" y="408" fill="#53382e" font-size="17" font-weight="400">保存母体 R 与历史子代的弛豫终态</text>
+<text x="43" y="440" fill="#53382e" font-size="17" font-weight="400">回传分解能、受力、配位距离与三种晶胞分类</text>
+<text x="43" y="472" fill="#53382e" font-size="17" font-weight="400">同一母体可回到起点或沿已有子代继续编辑</text>
+</g>
+<g class="memory"><rect x="587" y="337" width="532" height="164" rx="12" fill="#fff9f4" stroke="#dcb8a4"/>
+<text x="603" y="371" fill="#a54829" font-size="20" font-weight="600">组内配额与数据隔离</text>
+<text x="603" y="408" fill="#53382e" font-size="17" font-weight="400">同组同策略下每种匿名骨架至多评估 5 次</text>
+<text x="603" y="440" fill="#53382e" font-size="17" font-weight="400">搜索使用固定 MP 相图，隔离其他策略记录</text>
+<text x="603" y="472" fill="#53382e" font-size="17" font-weight="400">名单冻结后接入 5,000 条参考记录与带隙模型</text>
+</g>
+<path d="M1049 240V266H726Q716 247 706 266H486V334" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
+<path d="M1049 266V334" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
+<path d="M406 337V266H115V243" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
+<path d="M716 337V243" fill="none" stroke-width="2" stroke-linejoin="round" stroke="#a54829" stroke-dasharray="6 5" marker-end="url(#back)"/>
+<path d="M1049 300v22" stroke="#f5f3ed" stroke-width="5"/>
+<text x="1119" y="316" text-anchor="end" fill="#a54829" font-size="15" font-weight="400">虚线仅传递同一策略的反馈，名单冻结前不读新颖性参考库</text>
+</g></svg>

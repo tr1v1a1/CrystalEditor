@@ -6,16 +6,19 @@
 # ===========================================================
 from __future__ import annotations
 
+import csv
 import json
 import unittest
+from collections import Counter
 from importlib.util import find_spec
-from math import isclose
+from math import acos, degrees, dist, hypot, isclose
 
 import html5lib
 from playwright.sync_api import sync_playwright
 
 from build_report import SPACE_GROUPS, math_markup, products, table_probability
 from editor_data import ROOT, table
+from nollm_report import NAMES, RUN
 
 
 # ===========================================================
@@ -23,8 +26,28 @@ from editor_data import ROOT, table
 # ===========================================================
 REPORT = ROOT / "report.html"
 WIDTHS = (1440, 1366, 1280, 1024, 880, 768, 600, 430, 390, 360, 320)
-VIEWS = ("overview", "method", "physics", "experiments", "summary")
-TITLES = ("结果与指标", "系统架构", "理化特征", "实验对比", "局限与展望")
+VIEWS = ("overview", "method", "physics", "experiments")
+TITLES = ("结果与指标", "系统架构", "理化特征", "实验对比")
+INTERNAL_TERMS = (
+    r"池|席|轨|波|派发|派工|实派|封存|展望|预选面板|高能尾部连续会话复核|"
+    r"\bR4\b|pool[1-5]|v\d+_[a-z]+|no_llm_|fast_only|wave_w\d+|deep_react|"
+    r"editor_v\d+|ti_focused|单轮 LLM|闭环 LLM"
+)
+EXCLUDED_CLAIMS = (
+    r"DFT|SOC|第一性原理|密度泛函|PBE|HSE06|Wannier|Wilson|声子|自旋轨道|"
+    r"能带计算|待.*复核|动力学稳定|磁序|拓扑不变量|偶然能带|"
+    r"常规胞|加严候选|加严筛选|加严双表示|高置信拓扑候选|单轮 LLM|闭环 LLM"
+)
+REPLAY_NAMES = {
+    "fast_only": "仅用首稿",
+    "A": "自适应策略 A",
+    "B": "自适应策略 B",
+    "C": "自适应策略 C",
+    "wave_w23": "第二、三轮复审",
+    "wave_w2": "仅第二轮复审",
+    "wave_w3": "仅第三轮复审",
+    "deep_react": "闭环编辑（实测）",
+}
 
 
 def setUpModule():
@@ -44,6 +67,13 @@ def payload(name):
     return json.loads(
         text.removeprefix(f"window.{name.upper()} = ").removesuffix(";\n")
     )
+
+
+def record_label(r):
+    """Recover the reader-facing identifier from the original public record key."""
+    strategy = "仪器辅助" if r["arm"] == "v4_tools" else NAMES[r["arm"]]
+    root, wave, rank = r["id"].removeprefix(f"val_{r['arm']}_").split("_")
+    return f"{strategy} {root}-{wave}-{rank.removeprefix('f')}"
 
 
 class ReceiptTests(unittest.TestCase):
@@ -66,6 +96,24 @@ class ReceiptTests(unittest.TestCase):
         self.assertNotIn("$", text)
         self.assertNotIn("\\", text)
         self.assertIn("connect-src 'none'", text)
+        # 同步检查报告、动态文案、生成源和公开附录，避免重建后旧术语回流。
+        for path in (
+            REPORT,
+            ROOT / "README.md",
+            ROOT / "scripts/report.html.in",
+            ROOT / "scripts/build_report.py",
+            ROOT / "scripts/editor_figures.py",
+            ROOT / "scripts/nollm_report.py",
+            ROOT / "assets/editor.js",
+            ROOT / "assets/editor.css",
+            *sorted((ROOT / "assets").glob("*.svg")),
+            *sorted((ROOT / "docs").glob("*.md")),
+        ):
+            with self.subTest(report_source=path.name):
+                self.assertNotRegex(path.read_text(), EXCLUDED_CLAIMS)
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("[本地离线报告](report.html)", readme)
+        self.assertNotIn("github.io", readme)
         for phrase in (
             "死 A 根",
             "切挡",
@@ -86,6 +134,9 @@ class ReceiptTests(unittest.TestCase):
         ):
             self.assertNotIn(phrase, text)
         doc = html5lib.HTMLParser(strict=True, namespaceHTMLElements=False).parse(text)
+        self.assertNotRegex("".join(doc.itertext()), INTERNAL_TERMS)
+        self.assertNotIn('id="summary"', text)
+        self.assertNotIn('href="#summary"', text)
         ids = [e.get("id") for e in doc.iter() if "id" in e.attrib]
         self.assertEqual(len(ids), len(set(ids)))
         costs = doc.find(".//table[@id='armCost']/tbody")
@@ -188,6 +239,22 @@ class ReceiptTests(unittest.TestCase):
                 self.assertEqual(len(matrix), 3)
                 self.assertEqual(len(species), len(coords))
                 self.assertTrue(all(len(v) == 3 for v in matrix + coords))
+        # 独立重建每个预算席的命中序列，验证空席未挪到下一池。
+        controls = table("seats", RUN)
+        for arm, curves in payload("editor")["hits"].items():
+            for key, positions in curves.items():
+                expected = []
+                for i in range(5):
+                    group = [
+                        r
+                        for r in controls
+                        if r["arm"] == arm and r["pool"] == f"pool{i + 1}"
+                    ]
+                    expected.extend(row[key] for row in group)
+                    expected.extend([False] * (200 - len(group)))
+                self.assertEqual(
+                    positions, [j for j, flag in enumerate(expected, 1) if flag]
+                )
         seats = table("seats")
         self.assertEqual(
             {r["id"] for r in seats},
@@ -228,7 +295,21 @@ class ReceiptTests(unittest.TestCase):
                 tuple(sum(s[k] for s in group) for k in ("T", "deep_T", "I", "Qrob")),
                 counts,
             )
-        self.assertEqual(sum(r["T"] for r in seats if r["arm"] == "v5_react"), 555)
+        loop = [r for r in seats if r["arm"] == "v5_react"]
+        self.assertEqual(sum(r["T"] for r in loop), 555)
+        # 高置信条件允许两种非平庸类别不同，不能将其收窄为分类相同。
+        high = [r for r in loop if r["I"]]
+        self.assertEqual(len(high), 213)
+        for row in high:
+            self.assertTrue(row["T"] and row["deep_T"] and row["fmax"] <= 0.05)
+            for view in ("primitive", "conventional"):
+                self.assertIn(row[view], ("TI_or_TCI", "TSM"))
+        self.assertTrue(any(r["primitive"] != r["conventional"] for r in high))
+        self.assertEqual(
+            sum(r["primitive"] == r["conventional"] == "TI_or_TCI" for r in high), 28
+        )
+        self.assertEqual(sum(r["Qrob"] for r in loop), 69)
+        self.assertEqual(sum(r["Qrob"] for r in controls if r["arm"] == "v5_react"), 70)
 
 
 # ===========================================================
@@ -243,10 +324,11 @@ CHECK_FIGURE = """([xml, name]) => {
   figure.style.cssText='position:fixed;left:0;top:0;visibility:hidden;height:auto;width:'+w+'px';
   document.body.append(figure);
   const bounds = figure.getBoundingClientRect();
-  const boxes = kind => [...figure.querySelectorAll(kind)].map(e => {
+  const box = e => {
     const r = e.getBoundingClientRect();
     return {label:e.textContent,x:r.left,y:r.top,w:r.width,h:r.height};
-  });
+  };
+  const boxes = kind => [...figure.querySelectorAll(kind)].map(box);
   const contains = (a,b)=> b.x>=a.x-.1 && b.y>=a.y-.1 &&
        b.x+b.w<=a.x+a.w+.1 && b.y+b.h<=a.y+a.h+.1;
   const intersects = (a,b)=> a.x<b.x+b.w && b.x<a.x+a.w && a.y<b.y+b.h && b.y<a.y+a.h;
@@ -260,6 +342,25 @@ CHECK_FIGURE = """([xml, name]) => {
     if (name.startsWith('architecture') ? !rects.some(r=>contains(r,t)) :
         rects.some(r=>intersects(r,t))) failures.push(['rect',t]);
   });
+  if (name.startsWith('architecture')) {
+    const groups = figure.querySelectorAll('g.step, g.memory');
+    const wanted = name==='architecture' ? '0 0 1152 532' : '0 0 378 1128';
+    if (groups.length!==6 || figure.getAttribute('viewBox')!==wanted ||
+        figure.querySelectorAll('g.step > g[transform]').length!==4 ||
+        figure.querySelectorAll('path[marker-end="url(#back)"]').length!==4 ||
+        figure.querySelectorAll('path[marker-end="url(#go)"]').length!==3 ||
+        figure.querySelectorAll(':scope > rect[fill="#f5f3ed"]').length!==1)
+      failures.push('architecture');
+    for (const group of groups) {
+      const frame = box(group.querySelector('rect'));
+      const icon = group.querySelector('g[transform]');
+      if (icon && !contains(frame,box(icon))) failures.push(['icon',box(icon)]);
+      for (const label of group.querySelectorAll('text')) {
+        if (!contains(frame,box(label))) failures.push(['module',label.textContent]);
+        if (icon && intersects(box(icon),box(label))) failures.push(['icon label',label.textContent]);
+      }
+    }
+  }
   figure.remove();
   return failures;
 }"""
@@ -270,6 +371,17 @@ CHECK_FIGURE = """([xml, name]) => {
 # ===========================================================
 class BrowserTests(unittest.TestCase):
     """Exercise the offline report at desktop and mobile widths."""
+
+    def reader_text(self, page):
+        """Scan rendered text, option labels and accessible descriptions, never data keys."""
+        text = page.evaluate("""() => {
+          const labels = [...document.querySelectorAll("title, option")].map(el => el.textContent);
+          for (const attr of ["alt", "title", "aria-label", "placeholder"])
+            for (const el of document.querySelectorAll("[" + attr + "]")) labels.push(el.getAttribute(attr));
+          return [document.body.innerText, ...labels].join("\\n");
+        }""")
+        self.assertNotRegex(text, INTERNAL_TERMS)
+        self.assertNotRegex(text, EXCLUDED_CLAIMS)
 
     def narrative(self, page):
         """Require evidence between adjacent headings and a paragraph after every major one."""
@@ -290,7 +402,9 @@ class BrowserTests(unittest.TestCase):
           }
           for (const [i, h] of headings.entries()) {
             if (h.matches("h1,h2")) {
-              const p = h.nextElementSibling;
+              let p = h.nextElementSibling;
+              if (h.matches(".hero-head h1") && p?.matches("p.hero-sub"))
+                p = h.parentElement.nextElementSibling?.firstElementChild;
               if (!p?.matches("p") || prose(p) < 25) failures.push(["lead", h.textContent]);
             }
             if (!i) continue;
@@ -299,7 +413,7 @@ class BrowserTests(unittest.TestCase):
             r.setEndBefore(h);
             const between = r.cloneContents();
             const evidence = between.querySelector(
-              "table tbody tr,figure img,.equation .katex,.chain button,canvas,.metrics,.rung"
+              "table tbody tr,figure img,.equation .katex,.chain button,canvas,.kpi-grid,.rung"
             );
             if (!evidence && ![...between.querySelectorAll("p,li,dd")].some(p => prose(p) >= 12))
               failures.push(["adjacent", headings[i-1].textContent, h.textContent]);
@@ -310,15 +424,14 @@ class BrowserTests(unittest.TestCase):
         for view, selectors in (
             (
                 "overview",
-                ".defs, .breakdown, .metrics:not(.physical), .metrics.physical, #coreTable, .scope-note",
+                ".defs, .breakdown, .kpi-grid, #coreTable, .callout, #viewer, #inspector, #cumulative",
             ),
-            ("method", "#flow, #modules, #isolation"),
-            ("physics", "#viewer, #blind, #inspector, #depthTable"),
+            ("method", "#flow, #modules, #memory, #isolation"),
+            ("physics", "#elementGrid, #blind, #depth, #depthTable, #matrix"),
             (
                 "experiments",
-                "#scope, #estimate, #endpoint, #offscope, #offfield, #ledger, #offcost, #armCost",
+                "#scope, #estimate, #endpoint, #offscope, #offfield, #ledger, #offcost, #armCost, details#reproduce:last-child, #sources",
             ),
-            ("summary", "#reproduce"),
         ):
             for selector in selectors.split(", "):
                 self.assertEqual(
@@ -342,19 +455,84 @@ class BrowserTests(unittest.TestCase):
         self.assertGreater(formulas[0], 100)
         self.assertGreaterEqual(formulas[1], 14)
         self.assertEqual(formulas[2:], [[], 0, False, False])
-        self.assertEqual(page.locator(".defs article").count(), 10)
-        self.assertEqual(page.locator(".defs article .katex-display").count(), 10)
-        self.assertEqual(page.locator(".defs article h3 .katex").count(), 10)
-        self.assertEqual(page.locator(".rule-block > .equation + p").count(), 4)
+        self.assertEqual(page.locator(".defs .equation .katex-display").count(), 6)
+        self.assertEqual(page.locator(".rule-block > .equation + p").count(), 2)
+        self.assertEqual(page.locator(".diagnosis .equation + p").count(), 4)
         return formulas[:2]
+
+    def definition_cards(self, page):
+        """Keep the six overview definitions aligned and the other criteria in context."""
+        cards = page.locator("#overview #definitions ~ .defs > article")
+        self.assertEqual(cards.count(), 6)
+        self.assertEqual(
+            cards.evaluate_all("""items => items.map(card =>
+          [...card.children].map(e=>e.matches(".equation")?"equation":e.localName))"""),
+            [["h3", "p", "equation"]] * 6,
+        )
+        self.assertEqual(cards.locator(".equation").count(), 6)
+        self.assertEqual(cards.locator("h3 .katex").count(), 6)
+        self.assertEqual(
+            cards.locator("h3").evaluate_all("""titles => titles.map(t =>
+          t.textContent.split("（")[0])"""),
+            [
+                "有效交付与热力学稳定",
+                "严格拓扑 S.U.N.",
+                "深稳拓扑候选",
+                "高置信候选",
+                "填充相容绝缘体候选",
+                "低磁矩严格拓扑",
+            ],
+        )
+        self.assertEqual(
+            cards.locator("a").evaluate_all("links => links.map(a=>a.hash)"),
+            ["#blind", "#depth"],
+        )
+        equations = cards.locator(".equation").evaluate_all(
+            "nodes => nodes.map(e => e.dataset.tex)"
+        )
+        self.assertIn(r"c_{s,j}\in\mathcal N", equations[1])
+        self.assertIn(
+            "原胞与惯用胞均判为非平庸", cards.nth(3).locator("p").inner_text()
+        )
+        for term in (
+            r"j\in\mathcal T_{\mathrm{deep}}",
+            r"f_{\max,j}\le0.05",
+            r"c_{p,j},c_{c,j}\in\mathcal N",
+            r"p_{c,j}\ge0.80",
+        ):
+            self.assertIn(term, equations[3])
+        self.assertIn(r"c_{s,j}=\mathrm{TI/TCI}", equations[4])
+        self.assertIn(r"\phi_j=1", equations[4])
+        self.assertIn(r"j\in\mathcal T:", equations[5])
+        self.assertIn(r"|\mu|_{\max,j}<0.10\,\mu_{\mathrm B}", equations[5])
+        # 每条补充判据都应在对应小节内排版，不能只留符号或跨节链接。
+        for section, heading, target, symbols in (
+            ("physics", "depth", "robustness", [r"Q_{\mathrm{rob}}="]),
+            ("physics", "blind", "gap-score", [r"G_{\mathrm{eval}}("]),
+            ("experiments", "nollm", "novelty", ["K=", r"T_{\mathrm{fresh}}="]),
+        ):
+            block = page.locator(f"#{section} #{target}")
+            self.assertEqual(
+                block.evaluate("""node=>{
+              let h=node.previousElementSibling;
+              while (h && !h.matches("h2")) h=h.previousElementSibling;
+              return h?.id;
+            }"""),
+                heading,
+            )
+            equations = block.locator(".equation")
+            self.assertEqual(equations.count(), len(symbols))
+            self.assertEqual(equations.locator(".katex-display").count(), len(symbols))
+            for i, token in enumerate(symbols):
+                self.assertIn(token, equations.nth(i).get_attribute("data-tex"))
 
     def check_layout(self, page):
         """Detect clipped paragraphs and overflowing formulas inside the active view."""
         failures = page.evaluate("""() => {
           const view = document.querySelector("main>section:not([hidden])");
           return [...view.querySelectorAll(
-            "h1,h2,h3,h4,article,p,figcaption,summary,.intro,.metric,.rung,.legend>div," +
-            ".controls,.panel,.examples button,.sample-head,.sample-id,.criteria dl,.equation,.links,.facts"
+            "h1,h2,h3,h4,article,p,figcaption,summary,.intro,.hero,.hero-head,.breakdown,.breakdown-bottom,.evaluation-protocol,.protocol-heading,.kpi-grid,.rung,.class-rows>div,.curve-switch,.curve-legend>div,.stats td," +
+            ".controls,.viewer-filters,.viewer-actions,.viewer-pager,.panel,.measure,.switches,.counts,.experiment-key>div,.equation,.links,.facts"
           )].filter(e => e.clientWidth && e.scrollWidth > e.clientWidth+1)
           .map(e => [e.className || e.tagName,e.innerText.slice(0,40),e.clientWidth,e.scrollWidth]);
         }""")
@@ -371,10 +549,18 @@ class BrowserTests(unittest.TestCase):
             if (innerWidth > 600 && eq.querySelector(".katex-mathml mtable"))
               issues.push("wrapped on desktop");
           }
-          for (const eq of view.querySelectorAll(".defs .equation")) {
-            const rows = eq.querySelectorAll(".katex-mathml mtr");
-            if (rows.length && (rows.length !== 2 || !eq.querySelector(".col-align-l")))
-              issues.push(eq.dataset.tex);
+          const equations = [...view.querySelectorAll(".defs .equation")];
+          for (const [i,eq] of equations.entries()) {
+            const style=getComputedStyle(eq);
+            if (eq.querySelector(".katex-mathml mtable") || style.borderTopWidth!=="1px" ||
+                style.backgroundColor!=="rgba(0, 0, 0, 0)" || style.backgroundImage!=="none" ||
+                style.paddingTop!=="17px" || style.borderRadius!=="0px")
+              issues.push(["definition style", i]);
+            if (innerWidth > 920 && i%2) {
+              const a=equations[i-1].getBoundingClientRect(), b=eq.getBoundingClientRect();
+              if (Math.abs(a.top-b.top)>1 || Math.abs(a.bottom-b.bottom)>1)
+                issues.push(["misaligned pair",i,a.top,b.top]);
+            }
           }
           // 空间群与编号保持在一行，行内公式后的中文标点不能单独落到下一行。
           const range = document.createRange();
@@ -399,9 +585,9 @@ class BrowserTests(unittest.TestCase):
         wrapped = page.evaluate("""() => {
           const cells = document.querySelectorAll("main>section:not([hidden]) tr > :first-child");
           return [...cells].filter(e => {
-            if (e.closest("#coreTable")) {
-              // 总表中文策略名和实验代号各占一行，分别核查实际排版。
-              const parts = e.matches("td") ? [...e.children] : [e];
+            if (e.closest("#coreTable,.stats,#candidates")) {
+              // 中文策略名和候选化学式均须保持一行。
+              const parts = e.matches("#coreTable td,#candidates td") ? [...e.children] : [e];
               return parts.some(part => {
                 const range = document.createRange();
                 range.selectNodeContents(part);
@@ -415,63 +601,439 @@ class BrowserTests(unittest.TestCase):
         }""")
         self.assertEqual(wrapped, [])
 
+    def abstract_and_protocol(self, page, width):
+        """Match the rendered abstract to the README and locate its evaluation protocol."""
+        self.assertEqual(
+            page.locator(
+                ".hero > .hero-head:first-child + .intro + figure.breakdown:last-child"
+            ).count(),
+            1,
+        )
+        self.assertEqual(page.inner_text(".hero-head h1"), "CrystalEditor")
+        self.assertEqual(page.locator(".hero-head > h1 + .hero-sub").count(), 1)
+        self.assertEqual(
+            page.inner_text(".hero-sub"), "物理反馈驱动的大语言模型拓扑晶体设计"
+        )
+        self.assertEqual(page.locator(".intro > p").count(), 3)
+        self.assertEqual(page.locator(".intro > :last-child.links").count(), 1)
+        self.assertEqual(page.locator(".intro code").count(), 0)
+        paragraphs = page.locator(".intro > .abstract-text")
+        self.assertEqual(paragraphs.count(), 3)
+        rendered = paragraphs.all_inner_texts()
+        readme = (ROOT / "README.md").read_text()
+        introduction = readme.split("## Introduction\n", 1)[1].split(
+            "## Companion Project", 1
+        )[0]
+        self.assertEqual(rendered, introduction.strip().replace("**", "").split("\n\n"))
+        for phrase, paragraph in (
+            ("拓扑晶体的逆向设计", 0),
+            ("可执行的离散编辑程序", 1),
+            ("240 个母体晶体", 2),
+            ("1,000 次正式评估预算", 2),
+            ("单轮与多轮编辑的配对实验", 2),
+            ("接近热力学稳定性阈值", 2),
+        ):
+            self.assertIn(phrase, rendered[paragraph])
+        self.assertEqual(
+            page.locator(".intro strong").all_inner_texts(),
+            ["555", "55.5%", "29.10 个百分点"],
+        )
+        self.assertNotRegex(
+            "\n".join(rendered),
+            r"v5_react|v4_clean|no_llm_rule|五池共|正式派发封存|29\.10 pp",
+        )
+        self.assertEqual(
+            page.locator(".intro .links a").evaluate_all(
+                "items => items.map(a=>[a.hash,a.textContent])"
+            ),
+            [
+                ["#definitions", "指标定义 →"],
+                ["#benchmark", "基准对照 →"],
+                ["#viewer", "晶胞检视 →"],
+            ],
+        )
+        # 窄屏完整显示摘要，桌面双栏从第一段到导航下沿对齐。
+        self.assertTrue(
+            paragraphs.evaluate_all("""ps => ps.every(p =>
+              p.clientHeight > 0 && p.scrollHeight <= p.clientHeight + 1 &&
+              [...p.querySelectorAll("strong")].every(s => s.getClientRects().length === 1)
+            )""")
+        )
+        intro = page.locator(".intro").bounding_box()
+        head = page.locator(".hero-head").bounding_box()
+        first = paragraphs.first.bounding_box()
+        links = page.locator(".intro .links").bounding_box()
+        card = page.locator(".breakdown").bounding_box()
+        mix = page.locator(".hit-mix").bounding_box()
+        bottom = page.locator(".breakdown-bottom").bounding_box()
+        gap = bottom["y"] - (mix["y"] + mix["height"])
+        self.assertAlmostEqual(
+            first["y"] - head["y"] - head["height"], 28 if width > 940 else 24, delta=1
+        )
+        self.assertTrue(
+            page.locator(".class-rows > div").evaluate_all("""rows => {
+            const range = document.createRange();
+            return rows.length === 3 && rows.every(row => {
+              const parts = [...row.children].map(c => {
+                range.selectNodeContents(c);
+                return range.getBoundingClientRect();
+              });
+              return parts.length === 3 && parts.every((p,i) =>
+                p.height < 1.5 * parseFloat(getComputedStyle(row).lineHeight) &&
+                (!i || p.left >= parts[i-1].right));
+            });
+        }""")
+        )
+        if width > 940:
+            self.assertAlmostEqual(first["y"], card["y"], delta=2)
+            self.assertAlmostEqual(
+                links["y"] + links["height"], card["y"] + card["height"], delta=2
+            )
+            self.assertGreaterEqual(card["width"], 340)
+            self.assertGreaterEqual(gap, 0)
+            self.assertLessEqual(gap, 140)
+        else:
+            self.assertAlmostEqual(card["x"], intro["x"], delta=1)
+            self.assertAlmostEqual(
+                card["y"] - links["y"] - links["height"], 24, delta=1
+            )
+            self.assertAlmostEqual(gap, 24, delta=1)
+            self.assertAlmostEqual(
+                card["y"] + card["height"] - (bottom["y"] + bottom["height"]),
+                page.locator(".breakdown").evaluate(
+                    "e=>parseFloat(getComputedStyle(e).paddingBottom)"
+                ),
+                delta=1,
+            )
+        protocol = page.locator(".evaluation-protocol")
+        self.assertEqual(protocol.count(), 1)
+        self.assertEqual(
+            page.locator(
+                "#overview > .kpi-grid + aside#evaluation-protocol + h2#benchmark"
+            ).count(),
+            1,
+        )
+        self.assertEqual(protocol.get_attribute("aria-labelledby"), "protocol-title")
+        self.assertEqual(
+            protocol.locator("#protocol-title [lang=en]").inner_text(),
+            "Evaluation Protocol",
+        )
+        self.assertEqual(protocol.locator("p").count(), 4)
+        text = protocol.inner_text()
+        for phrase in (
+            "评估协议",
+            "CHGNet 0.4.2",
+            "Materials Project（MP）",
+            "XBERT",
+            "TI/TCI、TSM 和 Trivial",
+            "候选名单冻结后，使用 5,000 条参考记录",
+            "保存胞的拓扑预测为非平庸",
+            "核心命中率以正式评估预算为分母，未通过交付检查的评估仍计入预算",
+            "稳定性与拓扑分类均基于代理模型预测",
+        ):
+            self.assertIn(phrase, text)
+        core = readme.split("### 核心指标", 1)[1].split("### 保存胞分类", 1)[0]
+        self.assertIn("CHGNet 和 XBERT 的代理预测", core)
+        self.assertIn("固定的 Materials Project 相图", core)
+        self.assertIn("冻结后使用 5,000 条参考记录", core)
+
+    def curve_axis(self, page, selector, field):
+        """Check tick clearance and the common 1,000-count scale against actual hits."""
+        ticks, left, gap, ends = page.locator(selector).evaluate("""svg => {
+          const labels = [...svg.querySelectorAll('text[text-anchor="end"]')]
+            .map(t => ({text: t.textContent, box: t.getBoundingClientRect()}))
+            .sort((a, b) => b.box.top - a.box.top);
+          const grid = [...svg.querySelectorAll("line:not(.boundary)")];
+          const origin = grid[0].getBoundingClientRect();
+          const height = origin.top - grid.at(-1).getBoundingClientRect().top;
+          return [
+            labels.map(t => t.text),
+            Math.min(...labels.map(t => t.box.left)) - svg.getBoundingClientRect().left,
+            origin.left - Math.max(...labels.map(t => t.box.right)),
+            [...svg.querySelectorAll("circle")].map(c => {
+              const r = c.getBoundingClientRect();
+              return [c.dataset.arm, (origin.top - (r.top + r.bottom) / 2) / height];
+            })
+          ];
+        }""")
+        self.assertEqual(ticks, ["0", "200", "400", "600", "800", "1,000"])
+        self.assertGreaterEqual(left, 0)
+        self.assertGreater(gap, 0)
+        self.assertEqual(len(ends), 3)
+        # 用端点在网格中的相对高度核对命中率，防止只改刻度文字。
+        for arm, fraction in ends:
+            hits = self.off_rates["all", arm][field]
+            self.assertAlmostEqual(fraction, hits / 1000, delta=0.0001)
+
     def overview(self, page, width):
-        """Check fonts, navigation and the depth partition at the rendered width."""
+        """Check fonts, navigation, topology classes, indicators and benchmark panels at the rendered width."""
         self.assertEqual(page.locator("#toggle").is_visible(), width <= 760)
         self.assertEqual(page.locator("#nav").is_visible(), width > 760)
         fonts = page.evaluate("""() => [...document.fonts]
           .filter(f => f.status === "loaded").map(f => f.family)""")
         self.assertTrue({"Lora", "Poppins"} <= set(fonts))
-        self.assertEqual(page.locator(".defs .equation .katex").count(), 10)
+        self.definition_cards(page)
+        self.assertEqual(page.locator("figure.breakdown p").count(), 0)
+        self.assertEqual(
+            page.locator(
+                "figure.breakdown > .breakdown-bottom:last-child > .class-rows:last-child"
+            ).count(),
+            1,
+        )
         row = self.final
+        self.assertEqual(page.title(), "CrystalEditor · 大语言模型闭环晶体编辑")
+        self.abstract_and_protocol(page, width)
         self.assertEqual(
-            page.inner_text(".breakdown-total strong"), f"{row['T'] / row['F']:.1%}"
+            page.inner_text(".class-label"), "全部 1,000 个评估结构的保存胞分类"
+        )
+        self.assertIn(
+            "去污染独立验证集（257 条）", page.inner_text("#overview .callout")
         )
         self.assertEqual(
-            page.inner_text(".breakdown-total > span"), f"{row['T']} / {row['F']:,} F"
+            page.locator("#overview h2").all_text_contents(),
+            [
+                "基准对照与热力学分布",
+                "统一评估指标与物理判据",
+                "候选结构检索与三维晶胞检视",
+            ],
+        )
+        self.assertEqual(page.inner_text(".breakdown-total strong"), str(row["T"]))
+        self.assertEqual(page.inner_text(".breakdown-total > span"), f"/ {row['F']:,}")
+        self.assertEqual(page.inner_text(".breakdown figcaption small"), "55.5%")
+        self.assertEqual(
+            page.locator(".kpi-grid b").all_text_contents(),
+            [str(row[k]) for k in ("E", "T", "deep_T", "I", "TI_fill")] + ["540"],
         )
         self.assertEqual(
-            page.locator(".metrics:not(.physical) b").all_text_contents(),
-            [str(row[k]) for k in ("E_unique", "T_unique", "T_fresh")],
+            page.inner_text(".kpi-grid article:nth-child(2) small"), "核心指标"
         )
-        own = self.off_rates["all", "v5_react"]
+        self.assertEqual(page.locator(".defs article:nth-child(2).def-core").count(), 1)
+        columns = page.evaluate("""() => [".kpi-grid",".result-pair",".defs"].map(sel =>
+          getComputedStyle(document.querySelector(sel)).gridTemplateColumns.split(" ").length)""")
         self.assertEqual(
-            page.locator(".physical .metric b").all_text_contents(),
-            [str(own[k]) for k in ("I", "TI_fill", "K", "Qrob")] + ["18.3%", "26.4%"],
+            columns,
+            [
+                3 if width > 980 else 2 if width > 640 else 1,
+                2 if width > 980 else 1,
+                2 if width > 920 else 1,
+            ],
         )
-        counts = [row["deep_T"], row["T"] - row["deep_T"]]
+        counts = [156, 633, 211]
         self.assertEqual(
-            page.locator(".legend b").all_text_contents(), list(map(str, counts))
-        )
-        self.assertEqual(
-            page.locator(".legend small").all_text_contents(),
-            [f"{n / row['T']:.1%}" for n in counts],
+            page.locator(".class-rows > div").all_text_contents(),
+            [
+                f"{k}{n}（{n / row['F']:.1%}）严格命中 {t}"
+                for k, n, t in zip(
+                    ("TI/TCI", "TSM", "Trivial（平庸）"),
+                    counts,
+                    (104, 451, 0),
+                    strict=True,
+                )
+            ],
         )
         widths = page.locator(".composition i").evaluate_all(
             """bars => bars.map(b => b.getBoundingClientRect().width /
-              b.parentElement.getBoundingClientRect().width)"""
+              bars.reduce((sum,el) => sum+el.getBoundingClientRect().width,0))"""
         )
         for actual, count in zip(widths, counts, strict=True):
-            self.assertAlmostEqual(actual, count / row["T"], delta=0.0001)
+            self.assertAlmostEqual(actual, count / row["F"], delta=0.0001)
+        self.assertEqual(
+            page.locator("#deliveryStats td").all_text_contents(),
+            [
+                "1,000 / 1,000",
+                "980 / 1,000",
+                "997 有效交付中 978",
+                "734 / 1,000 有效交付中 718",
+                "555 / 1,000（55.5%）",
+            ],
+        )
+        self.assertEqual(
+            page.locator("#energyStats td").all_text_contents(),
+            [
+                "330 / 1,000",
+                "-22.50",
+                "734 / 1,000",
+                "-12.76",
+                "1,000 / 1,000",
+                "36.40",
+                "-430.51",
+                "+21.67",
+            ],
+        )
+        headers = page.locator("#coreTable thead th").all_text_contents()
+        self.assertEqual(len(headers), 8)
+        self.assertEqual(headers[1].replace(" ", ""), "正式评估/预算")
+        self.assertEqual(headers[-1], "模型费用（美元/千次评估）")
+        # 窄屏允许置信区间整体换行，左括号须与公式同行。
+        self.assertTrue(
+            page.locator(".benchmark .interval").evaluate("""e => {
+          const r = document.createRange();
+          r.selectNodeContents(e.firstChild);
+          const mark = r.getBoundingClientRect();
+          const formula = e.querySelector(".math").getClientRects()[0];
+          return mark.right <= formula.left + 1 && mark.bottom >= formula.top;
+        }""")
+        )
+        self.assertEqual(page.locator("#cumulative .boundary").count(), 4)
+        names = ("v5_react", "no_llm_rule", "no_llm_open")
+        for field in ("T", "deep_T", "I"):
+            button = page.locator(f'button[data-metric="{field}"]')
+            button.click()
+            self.assertEqual(button.get_attribute("aria-pressed"), "true")
+            self.curve_axis(page, "#cumulative", field)
+            expected = [self.off_rates["all", name][field] for name in names]
+            self.assertEqual(
+                page.locator(".curve-legend b").all_text_contents(),
+                list(map(str, expected)),
+            )
+            paths = page.locator("#cumulative path").evaluate_all("""els => els.map(e => {
+              const r = e.getBBox(), s = e.ownerSVGElement.viewBox.baseVal;
+              const end = e.getPointAtLength(e.getTotalLength());
+              return [e.dataset.arm, e.getAttribute("d").split("V").length-1,
+                r.x>=0 && r.y>=0 && r.x+r.width<=s.width && r.y+r.height<=s.height &&
+                Math.abs(end.x-r.x-r.width)<0.1 && Math.abs(end.y-r.y)<0.1];
+            })""")
+            self.assertEqual(
+                paths, [[arm, n, True] for arm, n in zip(names, expected, strict=True)]
+            )
+        page.click('.intro a[href="#viewer"]')
+        self.arrived(page, "viewer")
+
+    def arrived(self, page, ident):
+        """Wait for smooth scrolling to finish before testing the next interaction."""
+        page.wait_for_function(
+            """id => {
+          const y = document.getElementById(id).getBoundingClientRect().top;
+          return location.hash === "#"+id && !document.getElementById("overview").hidden &&
+            y >= document.querySelector("header").getBoundingClientRect().bottom-1 &&
+            Math.abs(y-parseFloat(getComputedStyle(document.getElementById(id)).scrollMarginTop))<=1;
+        }""",
+            arg=ident,
+        )
+        self.assertEqual(
+            page.locator('[aria-current="page"]').get_attribute("data-view"), "overview"
+        )
+        self.fit(page)
 
     def ladders(self, page):
-        """Verify the published comparison ladders."""
-        bars = page.evaluate("""() => [...document.querySelectorAll('.rung')].map(r => {
-          const [label,area,percent,counts]=r.children;
-          const boxes=[...r.children].map(x=>x.getBoundingClientRect());
-          const overlaps=boxes.some((a,i)=>boxes.slice(i+1).some(b=>
-            a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom));
-          const fraction=area.firstElementChild.getBoundingClientRect().width/
-                         area.getBoundingClientRect().width;
-          return [r.classList[1],counts.textContent,percent.textContent,fraction,overlaps];
-        })""")
-        self.assertEqual(len(bars), 7)
-        for i, (arm, counts, percent, fraction, overlaps) in enumerate(bars):
-            row = self.off_rates["all" if i < 3 else "pool3", arm]
-            self.assertEqual(counts, f"{row['T']}/{row['budget']}")
-            self.assertEqual(percent, f"{row['T'] / row['budget']:.1%}")
-            self.assertAlmostEqual(fraction, row["T"] / row["budget"], delta=0.001)
-            self.assertFalse(overlaps)
+        """Cross-check all ten comparisons and the independent cumulative chart."""
+        self.assertEqual(page.inner_text("#experiments h1"), "实验对比")
+        self.assertEqual(page.locator(".comparison-visuals").count(), 2)
+        self.assertEqual(
+            page.locator(".counts strong").all_text_contents(),
+            ["+37.20 pp", "+29.10 pp", "81 vs 3"],
+        )
+        self.assertEqual(page.locator(".split-tables table").count(), 2)
+        for ident in ("poolOverview", "repair", "evolution"):
+            self.assertTrue(
+                page.locator("#" + ident).evaluate(
+                    "t=>t.parentElement.scrollWidth<=t.parentElement.clientWidth+1"
+                )
+            )
+        self.assertEqual(
+            page.locator("#repair td:last-child").all_text_contents(),
+            ["21.0×", "46.3×"],
+        )
+        self.assertEqual(
+            page.locator("#evolution td:last-child").all_text_contents(),
+            ["11.46%", "17.71%", "20.83%", "25.31% → 30.56%", "55.5%"],
+        )
+        combos = page.evaluate("""() => {
+          const data=[];
+          for (const scope of groupScope.children) {
+            scope.click();
+            for (const btn of groupMetric.children) {
+              btn.click();
+              const bars = [...armBars.querySelectorAll("[data-group]:not([hidden]) .rung")].map(r => {
+                const [label,area,percent,counts]=r.children;
+                const boxes=[...r.children].map(x=>x.getBoundingClientRect());
+                const overlap=boxes.some((a,i)=>boxes.slice(i+1).some(b=>
+                  a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom));
+                const fraction=area.firstElementChild.getBoundingClientRect().width/
+                               area.getBoundingClientRect().width;
+                return [r.classList[1],label.textContent,counts.textContent,
+                        percent.textContent,fraction,overlap];
+              });
+              data.push([scope.dataset.range,btn.dataset.field,bars,groupSummary.textContent,
+                         scope.ariaPressed,btn.ariaPressed]);
+            }
+          }
+          return data;
+        }""")
+        self.assertEqual(len(combos), 10)
+        self.assertEqual(
+            {(scope, field) for scope, field, *_ in combos},
+            {
+                (s, f)
+                for s in ("all", "pool3")
+                for f in ("T", "deep_T", "I", "TI_fill", "K")
+            },
+        )
+        for scope, field, bars, note, active, selected in combos:
+            self.assertEqual((active, selected), ("true", "true"))
+            self.assertEqual(
+                [r[0] for r in bars],
+                [arm for pool, arm in self.off_rates if pool == scope],
+            )
+            for arm, label, counts, percent, fraction, overlap in bars:
+                self.assertEqual(label, NAMES[arm])
+                row = self.off_rates[scope, arm]
+                self.assertEqual(counts, f"{row[field]} / {row['budget']:,}")
+                self.assertEqual(percent, f"{row[field] / row['budget']:.1%}")
+                self.assertAlmostEqual(
+                    fraction, row[field] / row["budget"], delta=0.001
+                )
+                self.assertFalse(overlap)
+            base = "no_llm_rule" if scope == "all" else "v4_clean"
+            gain = (
+                self.off_rates[scope, "v5_react"][field]
+                - self.off_rates[scope, base][field]
+            )
+            self.assertIn(f"多得到 {gain} 个" if gain else "均得到 25 个", note)
+            self.assertNotRegex(note, INTERNAL_TERMS)
+        for field in ("T", "deep_T", "I"):
+            button = page.locator(f'[data-curve="{field}"]')
+            button.click()
+            self.assertEqual(button.get_attribute("aria-pressed"), "true")
+            self.curve_axis(page, "#experimentCurve", field)
+            # 两页曲线共用席位序列，切换实验页时不能覆盖主页当前指标。
+            self.assertEqual(
+                page.get_attribute('[data-metric="I"]', "aria-pressed"), "true"
+            )
+            chart = page.locator("#experimentCurve path").evaluate_all(
+                """ps=>ps.map(p=>[p.dataset.arm,p.getAttribute("d").split("V").length-1])"""
+            )
+            expected = [
+                [arm, self.off_rates["all", arm][field]]
+                for arm in ("v5_react", "no_llm_rule", "no_llm_open")
+            ]
+            self.assertEqual(chart, expected)
+            self.assertEqual(
+                page.locator(".experiment-key b").all_text_contents(),
+                [str(n) for _, n in expected],
+            )
+        for name, tables in (
+            ("summary", {"poolOverview": 4}),
+            ("endpoints", {"pairTable": 8}),
+            ("parts", {"energy": 2, "sourceTable": 6}),
+        ):
+            page.click(f'#pairMode [data-pair="{name}"]')
+            self.assertEqual(page.locator("[data-review]:visible").count(), 1)
+            for table_id, count in tables.items():
+                rows = page.locator(
+                    f'[data-review="{name}"]:visible #{table_id} tbody tr'
+                )
+                self.assertEqual(rows.count(), count)
+            self.reader_text(page)
+            self.check_layout(page)
+        self.assertEqual(
+            page.locator("#poolOverview tbody td:nth-child(4)").all_text_contents(),
+            ["17.0%", "29.0%", "50.5%", "68.0%"],
+        )
+        self.assertEqual(
+            page.locator("#sourceTable tbody td:nth-child(6)").all_text_contents()[1:5],
+            ["+32", "+2", "-2", "+39"],
+        )
 
     def probability(self, displayed, expected):
         """Reconcile the visible rounded probability with the exact paired test."""
@@ -485,24 +1047,19 @@ class BrowserTests(unittest.TestCase):
     def core_table(self, page, width):
         """Compare the three five-pool strategies against the post-seal results."""
         actual = page.locator("#coreTable tbody tr").evaluate_all("""rows => rows.map(
-          r => [r.querySelector("code").textContent, ...[...r.cells].slice(1).map(x=>x.textContent)]
+          r => [...r.cells].map(x => x.textContent)
         )""")
         names = ("no_llm_open", "no_llm_rule", "v5_react")
-        self.assertEqual([cells[0] for cells in actual], list(names))
+        self.assertEqual([cells[0] for cells in actual], [NAMES[arm] for arm in names])
         for arm, cells in zip(names, actual, strict=True):
             row = self.off_rates["all", arm]
             self.assertEqual(
                 cells[1:],
                 [
-                    f"{row['budget']:,}",
-                    f"{row['F']:,}",
-                    str(row["empty"]),
+                    f"{row['F']:,} / {row['budget']:,}",
+                    str(row["E"]),
                     f"{row['T']}（{row['T'] / row['budget']:.1%}）",
-                    f"{row['T'] / row['F']:.1%}",
-                    *[
-                        str(row[k])
-                        for k in ("T_fresh", "deep_T", "I", "TI_fill", "Qrob", "K")
-                    ],
+                    *[str(row[k]) for k in ("deep_T", "I", "TI_fill")],
                     "14.98" if arm == "v5_react" else "0.00",
                 ],
             )
@@ -530,7 +1087,15 @@ class BrowserTests(unittest.TestCase):
         }""")
         self.assertEqual(len(combos), 60)
         self.assertEqual(page.locator("#offrates .baseline").count(), 2)
-        self.assertEqual(page.inner_text("#offrates .current .pill-yes"), "闭环 LLM")
+        self.assertEqual(page.inner_text("#offrates .current .pill-yes"), "闭环编辑")
+        self.assertEqual(
+            page.locator("#offrates th").all_text_contents()[3:5],
+            ["正式评估 F", "实际产率"],
+        )
+        self.assertEqual(
+            page.locator("#offpairs th").all_text_contents()[6:9],
+            ["实际产率差 / pp", "实际产率差 95% CI", "实际产率差 p"],
+        )
         self.assertEqual(page.locator("#offsummary .current").count(), 6)
         self.assertEqual(page.locator("#offsummary .baseline").count(), 12)
         for scope, field, rates, pairs in combos:
@@ -541,6 +1106,7 @@ class BrowserTests(unittest.TestCase):
                 (r for (p, _), r in self.off_rates.items() if p == scope),
                 strict=True,
             ):
+                self.assertEqual(displayed[0], NAMES[row["arm"]])
                 self.assertEqual(displayed[1], f"{row[field]} / {row['budget']}")
                 self.assertAlmostEqual(
                     float(displayed[2][:-1]),
@@ -554,6 +1120,9 @@ class BrowserTests(unittest.TestCase):
             for displayed, pair in zip(
                 pairs, self.off_pairs[scope, field], strict=True
             ):
+                self.assertEqual(
+                    displayed[:2], [NAMES[pair["left"]], NAMES[pair["right"]]]
+                )
                 self.assertAlmostEqual(
                     float(displayed[2]), pair["delta_pp"], delta=0.00501
                 )
@@ -596,6 +1165,8 @@ class BrowserTests(unittest.TestCase):
         """Check visible SVG labels for collisions and clipping."""
         for name in names:
             xml = (ROOT / f"assets/{name}.svg").read_text()
+            self.assertNotRegex(xml, INTERNAL_TERMS)
+            self.assertNotRegex(xml, EXCLUDED_CLAIMS)
             self.assertEqual(page.evaluate(CHECK_FIGURE, [xml, name]), [], name)
 
     def simulation(self, page):
@@ -605,14 +1176,16 @@ class BrowserTests(unittest.TestCase):
           for(const s of scope.options) for(const e of endpoint.options) for(const m of estimate.options) {
             for(const opt of [s,e,m]) {opt.selected=true;opt.parentElement.dispatchEvent(new Event('change'));}
             result.push([s.value,e.value,m.value,[...sim.tBodies[0].rows].map(tr=>
-              [tr.cells[0].textContent,tr.cells[8].textContent])]);
+              [tr.dataset.rule, tr.cells[0].textContent,tr.cells[8].textContent])]);
           }
           return result;
         }""")
         self.assertEqual(len(values), 36)
         for scope, endpoint, mode, rows in values:
             self.assertEqual(len(rows), 8)
-            for rule, displayed in rows:
+            self.assertEqual({row[0] for row in rows}, REPLAY_NAMES.keys())
+            for rule, label, displayed in rows:
+                self.assertEqual(label, REPLAY_NAMES[rule])
                 s = self.science[scope, rule, endpoint]
                 wanted = s["discount"] / s["F"] * 100 if mode == "discount" else s[mode]
                 self.assertAlmostEqual(float(displayed[:-1]), wanted, delta=0.00501)
@@ -625,80 +1198,332 @@ class BrowserTests(unittest.TestCase):
         self.fit(page)
 
     def physical_panels(self, page):
-        """Verify the measured fractions and the inline trajectory card headings."""
+        """Check physical distributions, every species count and exact viewer filters."""
+        rows = [
+            r
+            for r in self.records.values()
+            if r["stage"] == "终轮" and r["arm"] == "v5_react"
+        ]
+        self.assertEqual(page.inner_text("#physics h1"), "理化特征")
+        self.assertEqual(page.locator(".diagnosis > figure.panel").count(), 4)
+        self.assertEqual(page.locator(".diagnosis .equation").count(), 4)
+        gap = page.get_attribute("#gap-score .equation", "data-tex")
+        self.assertIn(r"\forall\tau:\ n_e(\tau)\in2\mathbb Z", gap)
+        self.assertIn(r"\exists\tau:\ n_e(\tau)\in\mathcal F(g_\tau)", gap)
+        self.assertIn("空间群 220 的四电子填充", page.inner_text("#purging"))
+        self.assertIn(
+            "单策略独立竞争保留 70 个，同组联合竞争保留 69 个",
+            page.inner_text("#robustness p"),
+        )
+        self.assertIn("9.2% 的末态（92/1,000）", page.inner_text("#matrix + p"))
+        self.assertEqual(page.locator("#audit tbody tr").count(), 5)
+        self.assertEqual(page.locator("#purge tbody tr").count(), 3)
         self.assertEqual(
-            page.locator(".criteria dd").all_text_contents(),
+            page.locator("#depthTable tbody tr").last.locator("td").all_text_contents(),
+            ["全部", "555", "451", "104", "103", "552", "540", "213", "69"],
+        )
+        for selector, counts in (
+            ("gapScores", [82, 4, 6, 11]),
+            ("volumes", [5, 111, 247, 287, 142, 208]),
+            ("funnel", [1000, 980, 718, 555, 540, 234, 213, 70]),
+        ):
+            total = 103 if selector == "gapScores" else 1000
+            bars = page.locator(f"#{selector} .measure").evaluate_all("""bars => bars.map(bar => {
+              const [,area,count,pct] = bar.children;
+              return [count.textContent, pct.textContent,
+                area.firstChild.getBoundingClientRect().width/area.getBoundingClientRect().width];
+            })""")
+            for (count, percent, fraction), n in zip(bars, counts, strict=True):
+                self.assertEqual(count, f"{n:,}")
+                self.assertEqual(percent, f"{n / total:.1%}")
+                self.assertAlmostEqual(fraction, n / total, delta=0.001)
+        self.assertEqual(
+            page.locator("#matrix thead th").all_text_contents(),
+            ["原胞", "TI/TCI", "TSM", "Trivial"],
+        )
+        matrix = page.locator("#matrix tbody tr").evaluate_all(
+            "rs=>rs.map(r=>[...r.cells].slice(1).map(c=>Number(c.textContent)))"
+        )
+        self.assertEqual(matrix, [[145, 5, 5], [27, 571, 36], [6, 13, 192]])
+        self.assertEqual(sum(map(sum, matrix)), 1000)
+        counts = Counter(el for row in rows for el in set(row["final"][1]))
+        buttons = page.locator("#elementGrid button")
+        self.assertEqual(buttons.count(), 61)
+        self.assertEqual(
+            buttons.evaluate_all("""bs=>bs.map(b=>[b.dataset.element,
+                b.querySelector("strong").textContent, Number(b.querySelector("span").textContent)])"""),
             [
-                "552 / 555 99.5%",
-                "540 / 555 97.3%",
-                "单轨 70 / 555 12.6%",
-                "同池联合 69 / 555 12.4%",
+                [el, el, n]
+                for el, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))
             ],
         )
-        snapshots = page.locator(".examples [data-id]").evaluate_all("""items => items.map(x => {
-          const head=x.querySelector(".sample-head");
-          const label=head.querySelector("small").getBoundingClientRect();
-          const formula=head.querySelector("b").getBoundingClientRect();
-          return [x.dataset.id, x.querySelector(".sample-id [data-tex]").dataset.tex,
-                  x.querySelector(".sample-id").textContent, formula.right<=label.left,
-                  Math.abs(formula.top+formula.bottom-label.top-label.bottom)<2];
-        })""")
-        self.assertEqual(len(snapshots), 6)
-        for key, symbol, caption, separate, centered in snapshots:
-            number = self.records[key]["sg"]
-            self.assertIn(f"第 {number} 号", caption)
-            self.assertEqual(symbol, SPACE_GROUPS[number].replace("-3", r"\bar{3}"))
-            self.assertTrue(separate and centered, key)
+        for i, (element, count) in enumerate((("Sn", 165), ("O", 97), ("In", 140))):
+            if i:
+                self.navigate(page, "physics")
+            expected = [r for r in rows if element in r["final"][1]]
+            self.assertEqual(len(expected), count)
+            page.click(f'#elementGrid [data-element="{element}"]')
+            self.arrived(page, "viewer")
+            self.assertEqual(page.input_value("#run"), "v5_react")
+            for control in ("cls", "flag", "query", "sort"):
+                self.assertEqual(page.input_value("#" + control), "")
+            self.assertEqual(page.text_content("#elementChip"), f"元素：{element} ×")
+            self.candidate_page(page, expected)
+            self.assertEqual(self.selected_candidate(page), expected[0])
+            # 跨页逐条核对结构号，防止 O 与 Co、Mo 等部分字符串误匹配。
+            ids = page.evaluate("""() => {
+              const ids=[];
+              do {
+                ids.push(...[...document.querySelectorAll("#candidates tbody tr")].map(r=>r.dataset.record));
+                if (nextPage.disabled) return ids;
+                nextPage.click();
+              } while (ids.length < 1500);
+            }""")
+            self.assertEqual(ids, [r["id"] for r in expected])
+            page.click("#elementChip" if element == "In" else "#reset")
+            self.assertEqual(page.locator("#elementChip").count(), 0)
+            self.candidate_page(page, rows)
+            self.assertEqual(self.selected_candidate(page), rows[0])
+
+    def selected_candidate(self, page):
+        """Ensure the unique highlighted row, its button and the cell panel agree."""
+        row = page.locator("#candidates tbody tr.current")
+        self.assertEqual(row.count(), 1)
+        record = self.records[row.get_attribute("data-record")]
+        self.assertEqual(row.locator("button").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.text_content("#formula"), record["final_formula"])
+        self.assertEqual(page.get_attribute("#detail", "data-record"), record["id"])
+        self.assertIn(record_label(record), page.text_content("#detail"))
+        self.assertNotRegex(page.inner_text("#inspector"), INTERNAL_TERMS)
+        return record
+
+    def candidate_page(self, page, records, number=1):
+        """Check pagination and source order independently of the JS implementation."""
+        start = (number - 1) * 8
+        group = records[start : start + 8]
+        total = len(records)
+        self.assertEqual(
+            page.locator("#candidates tbody tr").evaluate_all(
+                "rs=>rs.map(r=>r.dataset.record)"
+            ),
+            [r["id"] for r in group],
+        )
+        self.assertEqual(
+            page.locator("#candidates tbody td:nth-child(2)").all_text_contents(),
+            [record_label(r) for r in group],
+        )
+        self.assertEqual(
+            page.text_content("#found"),
+            f"第 {start + 1}–{start + len(group)} 条，共 {total:,} 条",
+        )
+        self.assertEqual(
+            page.text_content("#pageNumber"), f"{number} / {(total + 7) // 8}"
+        )
+        self.assertEqual(page.is_disabled("#prevPage"), number == 1)
+        self.assertEqual(page.is_disabled("#nextPage"), start + 8 >= total)
+
+    def candidate_filters(self, page):
+        """Exercise filters, sorting, keyboard selection, empty results and CSV export."""
+        rows = list(self.records.values())
+        core = [r for r in rows if r["stage"] == "终轮" and r["arm"] == "v5_react"]
+        self.assertEqual(len({record_label(r) for r in rows}), len(rows))
+        self.assertEqual(len(core), 1000)
+        self.assertEqual(page.locator("#choice").count(), 0)
+        self.assertEqual(page.locator("#candidates th").count(), 9)
+        self.assertEqual(page.input_value("#run"), "v5_react")
+        self.candidate_page(page, core)
+        self.assertEqual(self.selected_candidate(page), core[0])
+        page.click("#nextPage")
+        self.candidate_page(page, core, 2)
+        page.click("#prevPage")
+        self.candidate_page(page, core)
+        first_page = page.locator("#candidates tbody tr")
+        first_page.nth(1).locator("td").nth(1).click()
+        self.assertEqual(self.selected_candidate(page), core[1])
+        first_page.nth(2).locator("button").press("Enter")
+        self.assertEqual(self.selected_candidate(page), core[2])
+        for run, count in (
+            ("v4_clean", 200),
+            ("阶段 2", 200),
+            ("v4 新面板", 96),
+            ("", 1496),
+        ):
+            page.select_option("#run", run)
+            group = [
+                r
+                for r in rows
+                if not run or (r["arm"] if r["stage"] == "终轮" else r["stage"]) == run
+            ]
+            self.assertEqual(len(group), count)
+            self.candidate_page(page, group)
+        page.fill("#query", "pool3")
+        self.candidate_page(page, [r for r in rows if r["pool"] == "pool3"])
+        page.fill("#query", "第 3 组")
+        self.candidate_page(page, [r for r in rows if r["pool"] == "pool3"])
+        page.click("#reset")
+        for key in ("T", "deep", "I", "TI_fill", "Qrob", "K", "T_fresh"):
+            page.select_option("#flag", key)
+            self.candidate_page(page, [r for r in core if r[key]])
+        page.select_option("#flag", "")
+        for cls, count in (("trivial", 211), ("TSM", 633), ("TI_or_TCI", 156)):
+            page.select_option("#cls", cls)
+            group = [r for r in core if r["saved"] == cls]
+            self.assertEqual(len(group), count)
+            self.candidate_page(page, group)
+            label = {"trivial": "Trivial", "TSM": "TSM", "TI_or_TCI": "TI/TCI"}[cls]
+            self.assertEqual(
+                first_page.first.locator("td").nth(4).text_content(), label
+            )
+            self.assertIn(
+                "保存胞、原胞、惯用胞　" + label, page.text_content("#ancestry")
+            )
+        page.select_option("#flag", "T")
+        strict = [r for r in group if r["T"]]
+        self.assertEqual(len(strict), 104)
+        self.candidate_page(page, strict)
+        page.select_option("#flag", "")
+        for key in ("moment", "fmax", "ed"):
+            page.select_option("#sort", key)
+            ordered = sorted(group, key=lambda r: r[key])
+            self.candidate_page(page, ordered)
+            cells = first_page.first.locator("td").all_text_contents()
+            r = ordered[0]
+            self.assertEqual(
+                cells[:6],
+                [
+                    r["final_formula"],
+                    record_label(r),
+                    r["root"],
+                    str(r["sg"]),
+                    "TI/TCI",
+                    f"{r['ed'] * 1000:+.2f}",
+                ],
+            )
+            for k, text in zip(("fmax", "moment"), cells[6:8], strict=True):
+                self.assertEqual(
+                    text, "< 0.0001" if 0 < r[k] < 0.00005 else f"{r[k]:.4f}"
+                )
+        page.click("#nextPage")
+        self.candidate_page(page, ordered, 2)
+        # 从第 2 页下载也必须包含全部匹配项，并保持排序和未舍入的物理量。
+        with page.expect_download() as captured:
+            page.click("#exportCsv")
+        download = captured.value
+        self.assertTrue(download.suggested_filename.endswith(".csv"))
+        with download.path().open(encoding="utf-8-sig", newline="") as stream:
+            exported = list(csv.DictReader(stream))
+        self.assertEqual([r["id"] for r in exported], [r["id"] for r in ordered])
+        for line, r in zip(exported, ordered, strict=True):
+            self.assertEqual(line["stage"], r["stage"])
+            self.assertAlmostEqual(float(line["ed_meV_atom"]), r["ed"] * 1000)
+            self.assertEqual(int(line["T"]), r["T"])
+        page.click("#reset")
+        for query, key in (
+            ("p30075", "root"),
+            ("SiGe7Te16", "final_formula"),
+            (core[0]["id"], "id"),
+        ):
+            page.fill("#query", query)
+            self.candidate_page(page, [r for r in core if r[key] == query])
+        page.fill("#query", record_label(core[0]))
+        self.candidate_page(page, [core[0]])
+        page.fill("#query", "空间群 164")
+        self.candidate_page(page, [r for r in core if r["sg"] == 164])
+        page.fill("#query", "no-such-crystal")
+        self.assertTrue(page.is_hidden("#inspector"))
+        self.assertTrue(page.is_visible("#empty"))
+        self.assertTrue(page.is_disabled("#exportCsv"))
+        self.assertEqual(first_page.count(), 0)
+        page.click("#reset")
+        self.candidate_page(page, core)
+        self.assertEqual(self.selected_candidate(page), core[0])
+        # 留下互斥条件，验证跨页选中会清除整组筛选。
+        page.select_option("#run", "v4_clean")
+        page.select_option("#cls", "trivial")
+        page.select_option("#flag", "I")
+        page.select_option("#sort", "moment")
+        page.fill("#query", "no-such-crystal")
+
+    def verify_cif(self, download, name, matrix, species, xyz):
+        """Check P1, six cell parameters and every fractional site in a downloaded CIF."""
+        self.assertEqual(download.suggested_filename, name + ".cif")
+        lines = download.path().read_text().splitlines()
+        self.assertEqual(lines[0], "data_" + name)
+        self.assertIn("_symmetry_space_group_name_H-M 'P 1'", lines)
+        self.assertIn("_symmetry_Int_Tables_number 1", lines)
+        self.assertIn("'x,y,z'", lines)
+        params = dict(line.split() for line in lines if line.startswith("_cell_"))
+        lengths = [hypot(*v) for v in matrix]
+        for axis, length in zip("abc", lengths, strict=True):
+            self.assertAlmostEqual(
+                float(params["_cell_length_" + axis]), length, places=9
+            )
+        # 用余弦定理由向量端点距离独立复核 α、β、γ 的顺序。
+        for angle, i, j in (("alpha", 1, 2), ("beta", 2, 0), ("gamma", 0, 1)):
+            a, b = lengths[i], lengths[j]
+            cosine = (a * a + b * b - dist(matrix[i], matrix[j]) ** 2) / (2 * a * b)
+            self.assertAlmostEqual(
+                float(params["_cell_angle_" + angle]), degrees(acos(cosine)), places=8
+            )
+        start = lines.index("_atom_site_label")
+        self.assertEqual(
+            lines[start : start + 6],
+            [
+                "_atom_site_" + f
+                for f in (
+                    "label",
+                    "type_symbol",
+                    "fract_x",
+                    "fract_y",
+                    "fract_z",
+                    "occupancy",
+                )
+            ],
+        )
+        atoms = lines[start + 6 :]
+        self.assertEqual(len(atoms), len(species))
+        for i, (line, symbol, point) in enumerate(
+            zip(atoms, species, xyz, strict=True), 1
+        ):
+            site = line.split()
+            self.assertEqual(site[:2], [symbol + str(i), symbol])
+            self.assertEqual(float(site[-1]), 1.0)
+            for value, expected in zip(site[2:-1], point, strict=True):
+                self.assertAlmostEqual(float(value), expected, places=10)
 
     def viewer(self, page):
-        """Exercise structure selection, rotation and reset."""
-        samples = page.locator(".examples [data-id]")
-        self.assertEqual(samples.count(), 6)
-        for i, formula in enumerate(
-            ("SiGe7Te16", "Sn5Ge3Te16", "Y2SiI2", "Y(BRh)2", "PdAuSe2", "In2AgAu5")
-        ):
-            samples.nth(i).click()
-            self.assertEqual(page.text_content("#formula"), formula)
-            self.assertIn(
-                (
-                    "F1",
-                    "F5",
-                    "sub Ge Si",
-                    "等价轨道拆分、磁性位点风险",
-                    "原子半径失配",
-                    "N lat",
-                )[i],
-                page.text_content("#trace"),
-            )
-            self.fit(page)
-        samples.nth(1).click()
-        child = self.records[page.input_value("#choice")]
+        """Follow a parent from a filtered row, rotate the model and check downloads."""
+        self.assertEqual(
+            page.locator("#formula").evaluate(
+                """node=>{
+                  const s=getComputedStyle(node);
+                  return [s.fontSize, s.marginTop, s.marginBottom];
+                }"""
+            ),
+            ["22px" if page.viewport_size["width"] <= 370 else "29px", "0px", "0px"],
+        )
+        page.fill("#query", "Sn5Ge3Te16")
+        self.assertIn("F5", page.text_content("#trace"))
+        child = self.selected_candidate(page)
         page.click("#parent")
-        self.assertEqual(page.input_value("#choice"), child["parent"])
+        self.assertEqual(self.selected_candidate(page)["id"], child["parent"])
+        page.select_option("#run", "v5_react")
         page.select_option("#flag", "T_fresh")
         self.assertEqual(page.locator('#facts [data-flag="T_fresh"]').count(), 1)
         page.select_option("#flag", "branch")
-        page.select_option("#run", "终轮")
         page.fill("#query", "p30075")
-        self.assertFalse(page.locator("#choice").is_disabled())
-        page.select_option("#choice", index=0)
         self.assertIn("p30075", page.text_content("#detail"))
-        first = page.input_value("#choice")
+        first = self.selected_candidate(page)
         page.locator('#family button[aria-pressed="false"]').first.click()
-        self.assertNotEqual(first, page.input_value("#choice"))
+        self.assertNotEqual(first["id"], self.selected_candidate(page)["id"])
         self.assertIn("p30075", page.text_content("#detail"))
         page.select_option("#flag", "Qrob")
         self.assertEqual(page.locator('#facts [data-flag="Qrob"]').count(), 1)
-        page.fill("#query", "no-such-crystal")
-        self.assertTrue(page.locator("#inspector").is_hidden())
         page.click("#reset")
-        self.assertEqual(page.text_content("#formula"), "SiGe7Te16")
-        self.assertEqual(page.text_content("#found"), "1496 席")
-        self.assertIn("池 2", page.text_content("#detail"))
-        page.fill("#query", "pool3")
-        self.assertEqual(page.locator("#choice option").count(), 400)
-        page.click("#reset")
-        record = self.records[page.input_value("#choice")]
+        page.fill("#query", "SiGe7Te16")
+        record = self.selected_candidate(page)
+        self.assertEqual(record["final_formula"], "SiGe7Te16")
+        self.assertIn("第 2 组", page.text_content("#detail"))
         quote = page.locator('#trace q[lang="en"]')
         self.assertEqual(quote.text_content(), record["why"])
         self.assertEqual(quote.evaluate("e => getComputedStyle(e).fontStyle"), "italic")
@@ -714,6 +1539,11 @@ class BrowserTests(unittest.TestCase):
                 .first.locator("td")
                 .all_text_contents(),
                 ["0 " + species[0], *[f"{v:.6f}" for v in xyz[0]]],
+            )
+            with page.expect_download() as captured:
+                page.click("#downloadCif")
+            self.verify_cif(
+                captured.value, record["id"] + "-" + key, matrix, species, xyz
             )
             with page.expect_download() as captured:
                 page.click("#download")
@@ -743,7 +1573,7 @@ class BrowserTests(unittest.TestCase):
         errors = []
         page = browser.new_page(
             offline=True,
-            viewport={"width": width, "height": 940},
+            viewport={"width": width, "height": 1000 if width > 940 else 844},
             accept_downloads=True,
         )
         page.set_default_timeout(5000)
@@ -762,9 +1592,15 @@ class BrowserTests(unittest.TestCase):
             ),
         )
         try:
-            page.goto(REPORT.as_uri())
+            page.goto(REPORT.as_uri() + "#summary")
+            self.assertEqual(page.evaluate("location.hash"), "#overview")
+            self.assertTrue(page.is_visible("#overview"))
+            self.assertEqual(
+                page.locator("#summary, .prospect, .source-links").count(), 0
+            )
             page.evaluate("document.fonts.ready")
             self.narrative(page)
+            self.assertFalse(page.locator("#reproduce").evaluate("e=>e.open"))
             count, blocks = self.mathematics(page)
             self.assertTrue(
                 page.evaluate(
@@ -774,19 +1610,84 @@ class BrowserTests(unittest.TestCase):
             for view in VIEWS:
                 self.navigate(page, view)
                 self.check_layout(page)
+                self.reader_text(page)
                 if view == "overview":
                     self.overview(page, width)
-                    self.ladders(page)
                     self.core_table(page, width)
+                    self.candidate_filters(page)
                 if view == "method":
                     self.assertEqual(
                         page.evaluate(
                             "document.querySelector('picture img').currentSrc.endsWith('-mobile.svg')"
                         ),
-                        width <= 820,
+                        width <= 800,
                     )
+                    self.assertEqual(page.locator("#flow.panel").count(), 0)
+                    self.assertEqual(
+                        page.get_attribute("#flow source", "media"),
+                        "(max-width: 800px)",
+                    )
+                    self.assertEqual(page.inner_text("#method h1"), "系统架构")
+                    lead = page.inner_text("#method .lead")
+                    self.assertIn("大语言模型直接编写晶体编辑程序", lead)
+                    self.assertIn("CrystalScout", lead)
+                    self.assertEqual(
+                        page.text_content("#flow figcaption"),
+                        "编辑程序生成、诊断修订与跨轮反馈 每组 48 个母体，三轮分别评估 96 / 52 / 52 次",
+                    )
+                    self.assertEqual(
+                        page.locator("#method h2").all_text_contents(),
+                        [
+                            "编辑程序与静态诊断",
+                            "首稿保护、谱系记忆与预算分配",
+                            "搜索阶段的数据隔离与最终评估",
+                        ],
+                    )
+                    self.assertEqual(page.locator(".modules .path").count(), 6)
+                    self.assertTrue(
+                        page.locator("#flow figcaption").evaluate("""caption => {
+                      const r = document.createRange();
+                      r.selectNodeContents(caption.firstChild);
+                      const title = r.getBoundingClientRect();
+                      const note = caption.querySelector("small").getBoundingClientRect();
+                      return note.top > title.bottom || note.left > title.right + 8;
+                    }""")
+                    )
+                    self.assertEqual(page.locator(".instrument dt").count(), 4)
                     self.figures(page, ("architecture", "architecture-mobile"))
                 elif view == "experiments":
+                    self.assertIn("291 个严格命中", page.inner_text("#experiments"))
+                    details = page.locator("#experiments details#reproduce")
+                    self.assertEqual(
+                        details.locator("summary").inner_text(), "离线构建与费用记录"
+                    )
+                    bills = details.locator("#sources li")
+                    ledger = payload("editor")["ledger"]
+                    self.assertEqual(
+                        bills.evaluate_all("items=>items.map(li=>li.dataset.run)"),
+                        [r["run"] for r in ledger],
+                    )
+                    self.assertEqual(
+                        bills.all_text_contents(),
+                        [
+                            f"{label} · {r['requests']} 次请求 · {r['usd']:.7f} 美元"
+                            for label, r in zip(
+                                page.locator(
+                                    "#ledgerTable tbody td:first-child"
+                                ).all_text_contents(),
+                                ledger,
+                                strict=True,
+                            )
+                        ],
+                    )
+                    details.locator("summary").click()
+                    self.assertFalse(details.locator("#sources").is_visible())
+                    details.locator("summary").click()
+                    self.assertTrue(details.locator("#sources").is_visible())
+                    self.assertEqual(
+                        page.get_attribute("footer a", "href"), "#overview"
+                    )
+                    self.ladders(page)
                     self.controls(page)
                     self.figures(page, ("pools", "cache", "speed"))
                     self.simulation(page)
@@ -795,6 +1696,15 @@ class BrowserTests(unittest.TestCase):
                     self.viewer(page)
                 self.check_layout(page)
                 self.mathematics(page)
+            # 兼容旧书签，并在减少动态效果时验证从首页跳到检视器的行为。
+            page.emulate_media(reduced_motion="reduce")
+            page.evaluate("location.hash = '#summary'")
+            page.wait_for_function(
+                "location.hash === '#overview' && !document.querySelector('#overview').hidden"
+            )
+            page.click('.intro a[href="#viewer"]')
+            self.arrived(page, "viewer")
+            page.emulate_media(reduced_motion="no-preference")
             links = page.locator('a[href^="#"]').evaluate_all(
                 "els=>[...new Set(els.map(a=>a.hash))]"
             )
@@ -802,6 +1712,8 @@ class BrowserTests(unittest.TestCase):
                 page.evaluate(
                     "hash=>document.querySelector('a[href=\"'+hash+'\"]').click()", link
                 )
+                if link == "#viewer":
+                    self.arrived(page, "viewer")
                 page.wait_for_function(
                     """hash=>{const el=document.querySelector(hash);
                   const b=el.getBoundingClientRect();
@@ -812,7 +1724,7 @@ class BrowserTests(unittest.TestCase):
                 self.fit(page)
             self.assertEqual(errors, [])
             print(
-                f"Editor offline {width}px: 5 tabs, {len(links)} links, 5 SVG, {count} formulas ({blocks} display), 60 comparisons, 36 simulations, 3 downloads OK",
+                f"Editor offline {width}px: 4 tabs, {len(links)} links, 5 SVG, 61 elements, 10 strategy charts, 3 paired views, {count} formulas ({blocks} display), 60 comparisons, 36 simulations, 7 downloads (CSV + 3 CIF + 3 JSON) OK",
                 flush=True,
             )
         finally:

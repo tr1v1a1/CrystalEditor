@@ -1,16 +1,69 @@
 # CrystalEditor
 
-**Physics-Guided Closed-Loop Crystal Editing with Large Language Models**
+**Data-Driven Topological Crystal Discovery through Closed-Loop LLM Editing**
 
 ## Introduction
 
-CrystalEditor 用语言模型编写晶体编辑程序，再依据结构弛豫等物理反馈逐轮修订，寻找拓扑材料候选。五个池共含 240 个母体，每种方法的正式评估预算为 1,000 次。闭环编辑的严格命中率为 **55.5%**，比化学替位高 **29.10 个百分点**。结果基于 CHGNet 和 XBERT 的代理预测及搜索封存后的盲评，尚未经 DFT+SOC 验证。
+拓扑晶体的逆向设计需要在庞大的化学组成与晶体结构空间中，同时满足热力学稳定性和非平庸电子拓扑等约束。如何利用已有晶体的物理信息指导新结构的生成，是实现高效材料发现的关键问题。
+
+我们提出 CrystalEditor，一种基于大语言模型与物理反馈的晶体设计智能体。该方法将晶体结构的修改表示为可执行的离散编辑程序，使大语言模型能够通过元素替位、晶格变形与有序扩胞等操作生成候选结构，并根据结构弛豫与性质预测结果迭代修订设计方案。
+
+在涵盖 240 个母体晶体的对照实验中，CrystalEditor 在 1,000 次正式评估预算下获得 **555 个严格拓扑 S.U.N. 候选（55.5%）**，较基于化学规则的替位方法提高 **29.10 个百分点**。在单轮与多轮编辑的配对实验中，多轮闭环编辑增加了拓扑候选的产出，但增益主要集中在接近热力学稳定性阈值的结构。
+
+## Companion Project
+
+[CrystalScout](https://github.com/tr1v1a1/CrystalScout) 是面向同一任务的姐妹项目。
+
+| 项目 | 晶体编辑主体 | 智能体职责 |
+|---|---|---|
+| **CrystalEditor** | LLM 编写并修订离散编辑程序 | 结构提案、诊断修订与跨波续编 |
+| [CrystalScout](https://github.com/tr1v1a1/CrystalScout) | 对称性约束下的晶体编辑算子 | 路由分配、代理预筛后的规划与选优 |
+
+两个项目共享代理评估体系。CrystalEditor 按正式评估预算统计产率，CrystalScout 按有效导出数统计产率。母体面板和搜索空间也有所不同，绝对命中率不宜直接用于项目排名。
 
 ## Agent Architecture
 
-<p align="center"><img src="assets/architecture.svg" alt="CrystalEditor Closed-Loop Architecture" width="760"></p>
+<p align="center"><img src="assets/architecture.svg" alt="CrystalEditor 的编辑程序生成、静态诊断、结构弛豫与跨波修订流程" width="960"></p>
+
+1. **编辑程序提案**。模型选择母体或已有子代，编写包含替位、扩胞、位点调整和晶格变换的操作序列。
+2. **程序执行与修订**。解释器执行编辑，四项诊断检查局部几何、化学约束、电子填充与竞争相。模型据此修订首稿。
+3. **静态预判分席**。CHGNet 和 XBERT 对未弛豫结构进行静态预测，调度器结合探索名额与骨架配额分配正式评估席。
+4. **弛豫与终评**。结构弛豫后的物理反馈进入同一母体的后续编辑。正式结果封存后，独立核验新颖性与各项评价指标。
 
 ## Results
+
+### 核心指标
+
+五池闭环编辑轨 `v5_react` 共分配 1,000 个正式评估预算席，实际派发 1,000 席。主命中率以预算席数为分母。
+
+| 指标 | 结果 | 统计口径 |
+|---|---:|---|
+| 有效交付结构 E | 980 / 1,000 | 覆盖 978 种约化化学式 |
+| **严格拓扑 S.U.N. T** | **555 / 1,000（55.5%）** | TI/TCI 104，TSM 451 |
+| 深稳拓扑候选 T_deep | 234 | 浅稳候选 321 |
+| 高置信候选 I | 213 | 其中 28 个在原胞与惯用胞下均判为 TI/TCI |
+| 填充相容绝缘体候选 TI_fill | 103 | 来自 104 个严格 TI/TCI 命中 |
+| 低磁矩严格拓扑 T_low-μ | 540 | 最大绝对位点磁矩 < 0.10 μB |
+
+S.U.N. 表示稳定性、唯一性和新颖性。严格拓扑命中要求结构有效、通过质量与去重检查、组成与结构均新颖、有符号分解能 E_d < 0，且保存胞预测为 TI/TCI 或 TSM。
+
+深稳候选要求 E_d ≤ −25 meV/atom。高置信候选进一步要求最大原子力 ≤ 0.05 eV/Å，原胞与惯用胞均判为非平庸，且惯用胞非平庸概率 ≥ 0.80。
+
+各指标的子集可以重叠。电子填充相容不能单独确定绝缘态或实际带隙。详见[指标定义与统计口径](docs/EDITOR_V5_FINAL.md#读表口径)。
+
+所有稳定性与拓扑分类结果均基于 CHGNet 和 XBERT 的代理预测，以固定的 Materials Project 相图为热力学参考，并在候选名单冻结后使用 5,000 条参考记录核验组成与结构新颖性。
+
+### 保存胞分类
+
+XBERT 将拓扑绝缘体与拓扑晶体绝缘体合并为 TI/TCI，另两类为拓扑半金属（TSM）和平庸类（Trivial）。
+
+| 保存胞预测类别 | 全部 1,000 个评估结构 | 严格拓扑命中 |
+|---|---:|---:|
+| TI/TCI | 156 | 104 |
+| TSM | 633 | 451 |
+| Trivial | 211 | 0 |
+
+全部正式派发结构覆盖 997 种约化化学式，其中 734 个结构满足 E_d < 0。有效交付结构中有 718 个满足这一条件。
 
 ### 五池对照
 
@@ -20,11 +73,13 @@ CrystalEditor 用语言模型编写晶体编辑程序，再依据结构弛豫等
 | 化学替位 `no_llm_rule` | 264/1,000（26.4%） | 138 | 61 | 3 | 0.00 |
 | 闭环编辑 `v5_react` | **555/1,000（55.5%）** | 234 | 70 | 81 | 14.98 |
 
-按实际派发次数计算，化学替位的命中率为 264/977（27.0%）。
+三轨共用母体面板、正式评估预算和骨架配额。未派发的空席计入预算分母。按实际派发计算，化学替位的严格命中率为 264/977（27.0%）。模型费用按每千个实际派发席折算。
 
-深稳要求预测分解能 ≤ −25 meV/atom，Q_rob 为[单轨竞争](docs/EDITOR_V5_NOLLM.md#逐池及合计)下对能量扰动稳健的候选数，K 为各池新骨架代表数之和。[指标定义](docs/EDITOR_V5_FINAL.md)
+闭环编辑相对化学替位的严格命中率差为 **+29.10 pp**（95% CI [+22.50, +35.70] pp，母体分层配对双侧精确符号翻转检验 p = 2.72 × 10⁻¹⁵）。以整池为翻转单位时，最小双侧 p = 0.0625。
 
-闭环编辑相对化学替位的严格命中率差为 **+29.10 pp**（95% CI [+22.50, +35.70] pp，母体配对双侧检验 p = 2.72 × 10⁻¹⁵）。按整池翻转符号时，最小双侧 p = 0.0625。Q_rob 等部分次要指标的差异不显著。
+Q_rob 衡量能量扰动下的竞争相稳健性。表中采用[单轨独立竞争](docs/EDITOR_V5_NOLLM.md#逐池及合计)，闭环编辑保留 70 个候选。原终轮采用同池联合竞争，保留 69 个。闭环编辑与化学替位的 Q_rob 差异未达到显著水平。
+
+闭环编辑得到 81 个按池累计的新骨架代表 K，另有 537 个严格命中在可核对的历史几何中未见（T_fresh）。
 
 ### 池 3 四轨对照
 
@@ -35,66 +90,96 @@ CrystalEditor 用语言模型编写晶体编辑程序，再依据结构弛豫等
 | 单轮编辑 `v4_clean` | 101/200（50.5%） | 51 | 5.33 |
 | 闭环编辑 `v5_react` | **136/200（68.0%）** | 52 | 15.03 |
 
-只有池 3 具备四轨配对数据，闭环编辑比单轮编辑仅多 1 个深稳命中（51 → 52），这一结果不能外推至其他池。
+池 3 是唯一具备四轨配对数据的母体池。闭环编辑相对单轮编辑多获得 35 个严格命中，其中 34 个来自浅稳区。深稳命中从 51 增至 52，高置信候选从 48 增至 49，两项差异均未达到显著水平。
+
+池 3 的闭环产率在五池中最高，该池的单轮与闭环差值不能直接外推至其他母体池。
 
 ### 方法演进
 
-| 阶段 | 方法 | 主要结果 |
+| 阶段 | 实验设计 | 主要结果 |
 |---|---|---|
-| v2 | 63 个母体，比较自审和工具辅助的填充相容候选数 | 6 vs 2，差异不显著（p = 0.50） |
-| v3.1 | 126 个稳定母体，骨架与参考及历史结构均不匹配 | 严格命中 415/1,824（22.75%） |
-| v4 | 固定第二波候选，按静态测量重新分配预算 | 命中率 25.31% → 30.56% |
-| v5 | 保护合格首稿，沿多个分支迭代 | 五池严格命中率 55.5% |
-| v6 · `C` | 自适应复审，缺测 185 次（离线回放估计） | 命中率 49.65%，13.76 美元/千次评估 |
-| v6 · `wave_w2` | 仅第二波复审，缺测 286 次（离线回放估计） | 命中率 48.45%，11.37 美元/千次评估 |
+| v2 | 63 个母体，比较自审与工具辅助 | 填充相容候选 6 对 2，p = 0.50 |
+| v3.1 | 126 个稳定母体，考察静态诊断与骨架约束 | 严格命中 415/1,824（22.75%） |
+| v4 | 固定第二波候选，依据静态测量重新分席 | 严格命中率 25.31% → 30.56% |
+| v5 | 保护合格首稿，沿多个历史子代续编 | 五池严格命中率 55.5% |
+| v6 · `C` | 自适应复审，缺测 185 席 | 回放估计 49.65%，13.76 美元/千次评估 |
+| v6 · `wave_w2` | 仅第二波复审，缺测 286 席 | 回放估计 48.45%，11.37 美元/千次评估 |
 
-各阶段的母体筛选条件、任务和预算密度不同，表中结果仅说明方法演进，不能直接比较命中率。v6 未经新实验验证，详见[回放方法](docs/EDITOR_V6_FUSION_SIM.md#如何重排与处理未测席)。
+各阶段的母体、任务与预算密度不同。该表记录方法演进，不能直接比较跨阶段产率。v6 使用封存轨迹进行离线回放，缺测席的估计和费用情景均未经过新的完整运行验证。
 
-[v5 终轮](docs/EDITOR_V5_FINAL.md) · [无模型对照](docs/EDITOR_V5_NOLLM.md) · [v6 回放](docs/EDITOR_V6_FUSION_SIM.md)
+[v5 终轮实验](docs/EDITOR_V5_FINAL.md) · [无模型对照](docs/EDITOR_V5_NOLLM.md) · [v6 回放方法](docs/EDITOR_V6_FUSION_SIM.md#如何重排与处理未测席)
+
+## Interactive Report
+
+下载完整仓库后，用浏览器打开[本地离线报告](report.html)。
+
+报告包含结果与指标、系统架构、理化特征、实验对比、局限与展望五个页面。可切换累计命中曲线、查看跨池配对统计，并检视具体编辑程序及其物理反馈。
+
+晶胞检视器默认展示终轮闭环编辑的 1,000 条记录。切换实验后可检索全部 1,496 条记录，比较母体、编辑初态与弛豫终态，下载所选晶胞的 CIF 或 JSON 文件。
+
+## Verification & Artifacts
+
+在仓库根目录执行 `bash generate.sh --verify`，可使用 Python 标准库离线核对公开结果表、统计比较、文档与报告产物。
+
+| 文件与目录 | 内容 |
+|---|---|
+| [experiments/editor_v5_final_1000f/](experiments/editor_v5_final_1000f/) | 终轮结构记录、分池结果与配对统计 |
+| [experiments/editor_v5_nollm_1000f/](experiments/editor_v5_nollm_1000f/) | 五池无模型对照、分席记录与统计检验 |
+| [tables/](tables/) | v6 回放的科学指标、费用与时序 |
+| [data/](data/) | 母体、候选晶胞、报告数据与基准摘要 |
+| [scripts/](scripts/) | 报告构建、离线核验及浏览器回归测试 |
+| [docs/](docs/) | 实验方法、评价口径与运行说明 |
+
+完整重建历史几何新颖性、联合去污染和逐请求费用回放还需要未随仓分发的历史结构、数据划分及原始回执。
 
 ## Quick Start
 
-| 任务 | 在仓库根目录执行 |
-|---|---|
-| 离线核验（仅需 Python 标准库） | `bash generate.sh --verify` |
-| 安装依赖与资源 | `bash generate.sh --setup` |
-| 冒烟测试 | `bash generate.sh --smoke-test` |
-| 无 LLM 试跑 | `bash generate.sh --run --track no_llm_open` |
-| 配置模型与密钥 | `bash generate.sh --API setup` |
-| v5 闭环试跑（计费） | `bash generate.sh --run --track v5_react --allow-paid --budget-usd 1` |
-| 单元测试 | `bash generate.sh --test` |
+推荐使用 Python 3.11 或 3.12。首次建立 MP 索引约需 10 GiB 可用内存。以下命令均在仓库根目录执行。
 
-推荐 Python 3.11/3.12，首次建立 MP 索引约需 10 GiB 内存。试跑命令默认只在池 1 对 1 个母体运行 1 波。LLM 试跑须加 `--allow-paid`，可用 `--budget-usd` 设置本地预算，详见[运行指南](docs/USAGE.md#凭据与计费)。
+| 任务 | 命令 | 说明 |
+|---|---|---|
+| 离线核验 | `bash generate.sh --verify` | 无需模型权重或 API 凭据 |
+| 重建报告 | `bash generate.sh --build-report` | 从公开表格及结构记录生成离线报告 |
+| 安装环境与资源 | `bash generate.sh --setup` | 安装科学依赖并建立本地索引 |
+| 冒烟测试 | `bash generate.sh --smoke-test` | 检查单个母体及物理计算工具 |
+| 无模型试跑 | `bash generate.sh --run --track no_llm_open` | 使用开放启发式生成候选 |
+| 配置模型 | `bash generate.sh --API setup` | 配置模型端点与本地凭据 |
+| 闭环编辑试跑 | `bash generate.sh --run --track v5_react --allow-paid --budget-usd 1` | 调用在线模型，可能计费 |
+| 单元测试 | `bash generate.sh --test` | 检查核心逻辑、隔离机制与资源配置 |
+| 报告测试 | `bash generate.sh --test-report` | 需要 Playwright 和 Chromium |
+
+默认试跑使用池 1 的一个母体和一波预算。在线调用须显式启用 `--allow-paid`。本地预算限制按项目记录的费率估算，实际费用以服务端账单为准。
+
+详见[运行指南](docs/USAGE.md)。
 
 ## Repository Structure
 
-```text
-CrystalEditor/
-├── runtime/src/crystal_editor/
-│   ├── agent/           # 闭环调度
-│   ├── llm/             # 对话与计费
-│   ├── memory/          # 谱系与配额
-│   ├── tools/           # 编辑与静态诊断
-│   ├── physics/         # 物理评估与盲评
-│   └── baselines/       # 对照与回放
-├── runtime/resources/   # 资源清单与本地索引
-├── experiments/         # v5 结果表
-├── tables/              # v6 回放表
-├── data/                # 母体与候选结构
-├── scripts/             # 安装、核验与报告生成
-├── tests/               # 单元与隔离测试
-├── assets/              # 图表与交互资源
-├── docs/                # 运行指南与实验方法
-└── generate.sh          # 命令入口
-```
+| 路径 | 职责 |
+|---|---|
+| `runtime/src/crystal_editor/agent/` | 闭环编辑、批次调度与双速复审 |
+| `runtime/src/crystal_editor/llm/` | 模型通信、上下文缓存与费用记录 |
+| `runtime/src/crystal_editor/memory/` | 母体谱系、历史子代与骨架配额 |
+| `runtime/src/crystal_editor/tools/` | 编辑程序执行与静态诊断 |
+| `runtime/src/crystal_editor/physics/` | 结构弛豫、拓扑预测与封存后评价 |
+| `runtime/src/crystal_editor/baselines/` | 无模型对照与历史轨迹回放 |
+| `runtime/resources/` | 科学资源清单与本地索引 |
+| `experiments/` | v5 封存结果表 |
+| `tables/` | v6 离线回放结果表 |
+| `data/` | 母体、候选结构与报告数据 |
+| `scripts/` | 安装、核验、报告生成与前端测试 |
+| `tests/` | 核心逻辑与隔离测试 |
+| `assets/` | 架构图、图表、样式与本地依赖 |
+| `docs/` | 方法说明与运行指南 |
+| `generate.sh` | 统一命令入口 |
+| `report.html` | 离线交互报告 |
 
 ## References
 
 - **晶体生成与搜索** · [CrystalFormer](https://arxiv.org/abs/2403.15734) · [MatLLMSearch](https://arxiv.org/abs/2502.20933) · [MatLLMSearch 源码](https://github.com/JingruG/MatLLMSearch)
 - **机器学习势与相图** · [CHGNet 0.4.2](https://pypi.org/project/chgnet/0.4.2/) · [Materials Project 固定相图](https://figshare.com/ndownloader/files/48241624)
-- **拓扑分类与评估** · [Kaggle V5 评估器与 XBERT](https://www.kaggle.com/datasets/quantllm/mindnone-matgen/versions/5) · [DC-XB / XBERT](https://github.com/haosheng-21/DC-XB-model)
-- **封存后新颖性对照** · [5,000 条参考结构](https://drive.google.com/file/d/14e5p3EoKzOHqw7hKy8oDsaGPK6gwhnLV/view?usp=sharing)仅供搜索封存后评估。
+- **拓扑分类与评估** · [Kaggle V5 评估资源](https://www.kaggle.com/datasets/quantllm/mindnone-matgen/versions/5) · [DC-XB / XBERT](https://github.com/haosheng-21/DC-XB-model)
+- **封存后新颖性评价** · [5,000 条参考结构](https://drive.google.com/file/d/14e5p3EoKzOHqw7hKy8oDsaGPK6gwhnLV/view?usp=sharing)
 
 ## License
 
-本仓库源码与脚本采用 [MIT License](LICENSE)。`assets/vendor/` 中的字体和 KaTeX 遵循随包许可。外部数据、模型权重与上游代码遵循各自的许可条款，来源见[资源清单](runtime/resources/manifest.json)。
+本仓库源码与脚本采用 [MIT License](LICENSE)。`assets/vendor/` 中的字体与 KaTeX 遵循随包许可。外部数据、模型权重和上游代码遵循各自的许可条款，来源见[资源清单](runtime/resources/manifest.json)。

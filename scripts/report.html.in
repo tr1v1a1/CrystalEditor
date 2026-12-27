@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>CrystalEditor · 微观晶体编辑与闭环演化</title>
+<title>CrystalEditor · 大语言模型闭环晶体编辑</title>
 <link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="assets/editor.css">
 <script defer src="assets/vendor/katex/katex.min.js"></script>
@@ -27,289 +27,256 @@
       <button data-view="method">系统架构</button>
       <button data-view="physics">理化特征</button>
       <button data-view="experiments">实验对比</button>
-      <button data-view="summary">局限与展望</button>
     </nav>
   </div>
 </header>
 <main>
 <section id="overview">
   <div class="hero">
-    <div class="intro">
+    <div class="hero-head">
       <h1>CrystalEditor</h1>
-      <p>CrystalEditor 将位点占据与晶格变化表示为离散编辑程序。语言模型根据静态诊断和弛豫反馈逐轮修订结构。在五池 @@panelSize@@ 个母体、每轨 @@total@@ 个正式评估席的对照中，闭环编辑的严格命中率为 <strong>$@@globalT@@$</strong>，与化学替位的差值为 <strong>$+@@offgain@@\,\mathrm{pp}$</strong>。</p>
-      <p class="interval">在各池内按母体分层配对，$95\%\,\mathrm{CI}\,@@offci@@\,\mathrm{pp}$，双侧精确符号翻转检验 $p=@@offp@@$。以整池为翻转单位时，$p=@@offpoolp@@$。差值以百分点（pp）计。</p>
-      <div class="links"><a href="#definitions">指标定义</a><a href="#nollm">受控对照</a><a href="#viewer">晶胞检视</a></div>
+      <p class="hero-sub">物理反馈驱动的大语言模型拓扑晶体设计</p>
+    </div>
+    <div class="intro">
+      <p class="abstract-text">
+        拓扑晶体的逆向设计需要在庞大的化学组成与晶体结构空间中，同时满足热力学稳定性和非平庸电子拓扑等约束。如何利用已有晶体的物理信息指导新结构的生成，是实现高效材料发现的关键问题。
+      </p>
+
+      <p class="abstract-text">
+        我们提出 CrystalEditor，一种基于大语言模型与物理反馈的晶体设计智能体。该方法将晶体结构的修改表示为可执行的离散编辑程序，使大语言模型能够通过元素替位、晶格变形与有序扩胞等操作生成候选结构，并根据结构弛豫与性质预测结果迭代修订设计方案。
+      </p>
+
+      <p class="abstract-text">
+        在涵盖 @@panelSize@@ 个母体晶体的对照实验中，CrystalEditor 在 @@total@@ 次正式评估预算下获得 <strong>@@reactT@@</strong> 个严格拓扑 S.U.N. 候选（<strong>@@globalT@@</strong>），较基于化学规则的替位方法提高 <strong>@@offgain@@ 个百分点</strong>。在单轮与多轮编辑的配对实验中，多轮闭环编辑增加了拓扑候选的产出，但增益主要集中在接近热力学稳定性阈值的结构。
+      </p>
+      <div class="links">
+        <a href="#definitions">指标定义 →</a>
+        <a href="#benchmark">基准对照 →</a>
+        <a href="#viewer">晶胞检视 →</a>
+      </div>
     </div>
     <figure class="breakdown">
-      <figcaption>严格命中率 <small>v5_react</small></figcaption>
-      <div class="breakdown-total"><strong>@@globalT@@</strong><span>@@reactT@@ / @@total@@ F</span></div>
-      <div class="composition" aria-hidden="true">
-        <i style="width:@@deepShare@@"></i><i style="width:@@shallowShare@@"></i>
+      <figcaption>严格拓扑 S.U.N. <small>@@globalT@@</small></figcaption>
+      <div class="breakdown-total"><strong>@@reactT@@</strong><span>/ @@total@@</span></div>
+      <div class="hit-mix">严格命中构成：TI/TCI @@tiStrict@@ · TSM @@tsmStrict@@</div>
+      <div class="breakdown-bottom">
+        <div class="class-label">全部 @@total@@ 个评估结构的保存胞分类</div>
+        <div class="composition" aria-hidden="true">
+          <i style="flex:@@tiAll@@"></i><i style="flex:@@tsmAll@@"></i><i style="flex:@@trivialAll@@"></i>
+        </div>
+        <div class="class-rows">
+          <div><span>TI/TCI</span><span><b>@@tiAll@@</b>（@@tiShare@@）</span><small>严格命中 @@tiStrict@@</small></div>
+          <div><span>TSM</span><span><b>@@tsmAll@@</b>（@@tsmShare@@）</span><small>严格命中 @@tsmStrict@@</small></div>
+          <div><span>Trivial（平庸）</span><span><b>@@trivialAll@@</b>（@@trivialShare@@）</span><small>严格命中 @@trivialStrict@@</small></div>
+        </div>
       </div>
-      <div class="legend">
-        <div><span>深稳</span><span>$E_{\mathrm{d}}\le -25$</span><b>@@deepCount@@</b><small>@@deepPct@@</small></div>
-        <div><span>浅稳</span><span>$-25 < E_{\mathrm{d}} < 0$</span><b>@@shallowCount@@</b><small>@@shallowPct@@</small></div>
-      </div>
-      <p>按 @@reactT@@ 个命中计算占比。$F$ 为实派席数，分解能 $E_{\mathrm{d}}$ 的单位为 $\mathrm{meV/atom}$。</p>
     </figure>
   </div>
 
-  <div class="metrics" role="group" aria-label="五池闭环轨的主要产出">
-    <div class="metric"><span>去重有效交付 $E_{\mathrm{unique}}$</span><b>@@uniqueE@@</b><small>通过交付检查的不同结构</small></div>
-    <div class="metric metric-core"><span>去重严格拓扑候选 $T_{\mathrm{unique}}$</span><b>@@uniqueT@@</b><small>新颖、负分解能且保存胞预测非平庸</small></div>
-    <div class="metric"><span>历史几何新颖候选 $T_{\mathrm{fresh}}$</span><b>@@freshCount@@</b><small>可核对的同配比历史结构中未见</small></div>
+  <div class="kpi-grid" role="group" aria-label="闭环编辑在全部母体上的核心指标">
+    <article>
+      <h3>有效交付结构 $E$</h3>
+      <div><b>@@delivered@@</b> / @@total@@</div>
+      <p>通过交付检查，覆盖 @@deliveredFormulas@@ 种约化化学式。其中 @@stableE@@ 个结构满足 $E_{\mathrm d}<0$。</p>
+    </article>
+    <article class="kpi-core">
+      <h3>严格拓扑 S.U.N. $T$ <small>核心指标</small></h3>
+      <div><b>@@reactT@@</b>（@@globalT@@）</div>
+      <p>通过质量、去重与新颖性检查，保存胞判为 TI/TCI @@insCount@@ 个、TSM @@semiCount@@ 个，共 @@strictFormulas@@ 种约化化学式。</p>
+    </article>
+    <article>
+      <h3>深稳拓扑候选 $T_{\mathrm{deep}}$</h3>
+      <div><b>@@deepCount@@</b>（@@deepRate@@）</div>
+      <p>严格命中中，$E_{\mathrm d}\le-25\,\mathrm{meV/atom}$ 的候选占 @@deepPct@@。浅稳候选共 @@shallowCount@@ 个。</p>
+    </article>
+    <article>
+      <h3>高置信候选 $I$</h3>
+      <div><b>@@highConfidence@@</b>（@@confidenceRate@@）</div>
+      <p>深稳且通过受力与双胞非平庸检查，其中 @@bothTI@@ 个在原胞与惯用胞下均判为 TI/TCI。</p>
+    </article>
+    <article>
+      <h3>填充相容绝缘体候选 $\mathrm{TI}_{\mathrm{fill}}$</h3>
+      <div><b>@@tis@@</b></div>
+      <p>@@insCount@@ 个严格 TI/TCI 命中中，@@tis@@ 个满足原胞电子填充条件。</p>
+    </article>
+    <article>
+      <h3>低磁矩严格拓扑 $T_{\mathrm{low}\text{-}\mu}$</h3>
+      <div><b>@@momentCount@@</b></div>
+      <p>末态最大绝对位点磁矩满足 $|\mu|_{\max}<0.10\,\mu_{\mathrm B}$，占严格命中的 @@momentRate@@。</p>
+    </article>
   </div>
-  <div class="metrics physical" role="group" aria-label="物理子集及两条无模型基线">
-    <div class="metric"><span>高置信候选 $I$</span><b>@@highConfidence@@</b></div>
-    <div class="metric"><span>填充相容 $\mathrm{TI}_{\mathrm{fill}}$</span><b>@@tis@@</b></div>
-    <div class="metric"><span>新骨架代表 $K$</span><b>@@newFrameworks@@</b></div>
-    <div class="metric"><span>竞争相稳健 $Q_{\mathrm{rob}}$</span><b>@@ownQ@@</b></div>
-    <div class="metric"><span>开放启发式</span><b>@@offopen@@</b></div>
-    <div class="metric"><span>化学替位</span><b>@@offrule@@</b></div>
-  </div>
-  <p class="note">各候选子集可重叠。稳健候选按每轨独立竞争统计，同池联合竞争时为 @@robustCount@@ 个。两项基线均按预算计，化学替位实派 @@offf@@ 席，按实派计为 $@@offreal@@$。</p>
 
-  <h2 id="contrast">相同预算下的严格命中率</h2>
-  <p>三种策略在五池中使用同一批母体和同一套分席规则。仅池 3 增设单轮语言模型对照。条长表示严格命中数 $T$ 占预算的比例，未派发的空席贡献零命中。</p>
-  <div class="duo offhero">
-    <figure class="panel"><figcaption>五池三轨对照 <small>每轨 1,000 席</small></figcaption>@@off5@@</figure>
-    <figure class="panel"><figcaption>池 3 四轨对照 <small>每轨 200 席</small></figcaption>@@off3@@</figure>
+  <aside class="evaluation-protocol"
+         id="evaluation-protocol"
+         aria-labelledby="protocol-title">
+    <div class="protocol-heading" id="protocol-title">
+      评估协议
+      <span lang="en">Evaluation Protocol</span>
+    </div>
+    <p>
+      使用 CHGNet 0.4.2 进行结构弛豫与能量预测，以固定的 Materials Project（MP）相图为热力学参考，并使用 XBERT 对晶体进行 TI/TCI、TSM 和 Trivial 三分类。候选名单冻结后，使用 5,000 条参考记录核验组成与结构新颖性。
+    </p>
+    <p>
+      S.U.N. 分别表示稳定性（Stability）、唯一性（Uniqueness）与新颖性（Novelty）。严格拓扑 S.U.N. 进一步要求候选通过终态质量检查，且保存胞的拓扑预测为非平庸。
+    </p>
+    <p>
+      核心命中率以正式评估预算为分母，未通过交付检查的评估仍计入预算。
+    </p>
+    <p class="protocol-note">
+      本报告中的稳定性与拓扑分类均基于代理模型预测，候选数量用于衡量给定评估基准下的搜索表现。
+    </p>
+  </aside>
+
+  <h2 id="benchmark">基准对照与热力学分布</h2>
+  <p>三种策略使用相同的母体、评估名额分配规则和骨架配额，评估预算均为 @@total@@ 次。曲线显示随预算消耗累积的命中数，右表统计闭环编辑中所有提交正式评估的结构。</p>
+  <div class="result-pair">
+    <figure class="panel curves">
+      <figcaption>5 个母体组的累计命中曲线 <small>每种策略预算 @@total@@ 次</small></figcaption>
+      <div class="curve-switch" role="group" aria-label="累计指标">
+        <button data-metric="T">$T$ · 严格拓扑</button>
+        <button data-metric="deep_T">$T_{\mathrm{deep}}$ · 深稳</button>
+        <button data-metric="I">$I$ · 高置信</button>
+      </div>
+      <svg id="cumulative" role="img" aria-label="三种策略的累计命中数"></svg>
+      <div class="curve-legend" aria-live="polite">
+        <div data-arm="v5_react">闭环编辑<b></b></div>
+        <div data-arm="no_llm_rule">化学替位<b></b></div>
+        <div data-arm="no_llm_open">开放启发式<b></b></div>
+      </div>
+      <p class="note">从第 1 组到第 5 组依次累计，每组预算 200 次。未使用的评估名额计入预算，命中数不变。</p>
+    </figure>
+    <div class="panel stats">
+      <table id="deliveryStats">
+        <caption>交付、多样性与拓扑产出</caption>
+        <tbody>
+          <tr><th scope="row">正式评估 / 预算</th><td>@@total@@ / @@total@@</td></tr>
+          <tr><th scope="row">有效交付结构</th><td>@@delivered@@ / @@total@@</td></tr>
+          <tr><th scope="row">约化化学式种数</th><td>@@formulas@@ <small>有效交付中 @@deliveredFormulas@@</small></td></tr>
+          <tr><th scope="row">$E_{\mathrm d}<0$ 结构数</th><td>@@allStable@@ / @@total@@ <small>有效交付中 @@stableE@@</small></td></tr>
+          <tr><th scope="row">严格拓扑 S.U.N. $T$</th><td>@@reactT@@ / @@total@@（@@globalT@@）</td></tr>
+        </tbody>
+      </table>
+      <table id="energyStats">
+        <caption>有符号分解能 $E_{\mathrm d}$ 统计 <small>meV/atom</small></caption>
+        <tbody>
+          <tr><th scope="row">$E_{\mathrm d}\le -25$</th><td>@@allDeep@@ / @@total@@</td><th scope="row">均值</th><td>@@meanEd@@</td></tr>
+          <tr><th scope="row">$E_{\mathrm d}<0$</th><td>@@allStable@@ / @@total@@</td><th scope="row">中位数</th><td>@@medianEd@@</td></tr>
+          <tr><th scope="row">$E_{\mathrm d}<+30$</th><td>@@under30@@ / @@total@@</td><th scope="row">总体标准差</th><td>@@sdEd@@</td></tr>
+          <tr><th scope="row">最小值</th><td>@@minEd@@</td><th scope="row">最大值</th><td>@@maxEd@@</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
   <figure class="benchmark">
-    <figcaption>五池受控基准核心产出</figcaption>
+    <figcaption>5 个母体组的等预算对照 <small>模型费用按每千次正式评估折算</small></figcaption>
     @@coreTable@@
-    <p class="note">严格命中列按预算席计算产率，实派产率按实际派发数计算。各物理子集可以重叠，$Q_{\mathrm{rob}}$ 按每池、每轨独立竞争统计。API 费用仅计模型请求，按每千个实派席折算。</p>
+    <p class="note">闭环编辑相对化学替位提高 $@@offgain@@\,\mathrm{pp}$<span class="interval">（$95\%\,\mathrm{CI}\,@@offci@@\,\mathrm{pp}$</span>，母体配对 $p=@@offp@@$，按组翻转 $p=@@offpoolp@@$）。仅在<a href="#paired">第 3 组母体</a>中增设单轮编辑对照，单轮与闭环分别命中 $@@poolSingle@@/@@n@@$（@@singleRate@@）和 $@@poolLoop@@/@@n@@$（@@loopRate@@）。</p>
   </figure>
-  <p>池 3 的闭环轨比单轮轨多得到 @@delta@@ 个严格命中，差值为 @@loopEffect@@。其中 @@shallow@@ 个来自浅稳区。池 3 恰为闭环轨产率最高的一池，另外四池没有单轮对照。</p>
 
-  <h2 id="definitions">评估终点与物理判据</h2>
-  <p>CHGNet 预测结构弛豫后的能量、力和磁矩，XBERT 根据晶体结构预测拓扑类别。以 $s,p,c$ 标记保存胞、原胞和常规胞，以 $c_v$、$p_v$ 表示视图 $v$ 的预测类别和非平庸概率。非平庸类 $\mathcal N$ 包括拓扑半金属（TSM）和拓扑绝缘体类（TI/TCI）。</p>
-  <p class="note">以下用集合表示入选条件，用相应大写字母表示计数。能量按每原子毫电子伏计，$\mathbf 1$ 为示性函数。相对冻结 Materials Project（MP）凸包的负能差保留符号。所有判据均用于筛选，候选还需独立的第一性原理复核。</p>
+  <h2 id="definitions">统一评估指标与物理判据</h2>
+  <p>S.U.N. 表示稳定性、唯一性和新颖性。以 $s,p,c$ 分别表示保存胞、原胞和惯用胞，$c_v$ 表示晶胞表示 $v$ 的预测类别，非平庸类别集合为 $\mathcal N=\{\mathrm{TI/TCI},\mathrm{TSM}\}$。</p>
+  <p class="note">花体字母表示结构集合，对应大写字母表示计数。$E_{\mathrm d}$ 为相对固定 MP 凸包的有符号分解能，单位为 $\mathrm{meV/atom}$。$\mathbf 1$ 为示性函数。</p>
   <div class="defs">
     <article>
-      <h3>正式派发与预算（$F, B$）</h3>
-      $$F=|\mathcal D|,\qquad B=F+n_{\mathrm{empty}}$$
-      <p>$\mathcal D$ 包含所有正式派发记录，包括评估失败和未交付的结构。空席只计入预算 $B$，静态筛查不计入 $F$。每轨分别报告 $T/B$ 与 $T/F$。</p>
-    </article>
-    <article>
-      <h3>有效交付（$E$）</h3>
-      $$\mathcal E=\{j\in\mathcal D:A_j=1\},\quad E=|\mathcal E|$$
-      <p>$A_j$ 表示第 $j$ 席通过几何有效性、重复结构和骨架配额检查。各终点另按约简配比和保留元素种类的结构匹配去重。</p>
+      <h3><span>有效交付与热力学稳定</span>（$E,\ E_{\mathrm d}<0$）</h3>
+      <p>$B$ 为评估预算，$F$ 为正式评估次数，$\mathcal D$ 为正式评估记录集合。$A_j=1$ 表示通过几何、去重与骨架配额检查。未使用的评估名额只计入预算。</p>
+      $$B=F+n_{\mathrm{empty}},\quad \mathcal E=\{j\in\mathcal D:A_j=1\},\quad E=|\mathcal E|$$
     </article>
     <article class="def-core">
-      <h3>严格拓扑候选（$T$）</h3>
-      $$\begin{aligned}
-      &\mathcal T=\{j\in\mathcal E: V_j N_j=1,\ E_{\mathrm d,j}<0,\\
-      &\quad c_{s,j}\in\mathcal N\},\qquad T=|\mathcal T|.
-      \end{aligned}$$
-      <p>$V_j$ 要求终态有效且通过全部质量检查。$N_j$ 要求相对 5,000 条参考结构，组成与结构均新颖。</p>
+      <h3>严格拓扑 S.U.N.（$T$）</h3>
+      <p>$V_j=1$ 表示终态有效且通过质量检查，$N_j=1$ 表示相对参考库的组成与结构均新颖。主产率按 $T/B$ 计算，以正式评估次数为分母时，产率为 $T/F$。</p>
+      $$\mathcal T=\{j\in\mathcal E:V_jN_j=1,E_{\mathrm d,j}<0,c_{s,j}\in\mathcal N\},\quad T=|\mathcal T|$$
     </article>
     <article>
-      <h3>深稳候选（$T_{\mathrm{deep}}$）</h3>
-      $$\begin{aligned}
-      &\mathcal T_{\mathrm{deep}}=\{j\in\mathcal T:E_{\mathrm d,j}\le-25\},\\
-      &T_{\mathrm{deep}}=|\mathcal T_{\mathrm{deep}}|.
-      \end{aligned}$$
-      <p>深稳候选相对参考凸包有较大的预测能量裕量。其余命中位于浅稳区，预测分解能更接近零。</p>
+      <h3>深稳拓扑候选（$T_{\mathrm{deep}}$）</h3>
+      <p>严格命中中，相对 MP 参考凸包的预测能量至少低 $25\,\mathrm{meV/atom}$ 时归入深稳区。浅稳区满足 $-25<E_{\mathrm d}<0$。</p>
+      $$\mathcal T_{\mathrm{deep}}=\{j\in\mathcal T:E_{\mathrm d,j}\le-25\},\quad T_{\mathrm{deep}}=|\mathcal T_{\mathrm{deep}}|$$
     </article>
     <article>
       <h3>高置信候选（$I$）</h3>
-      $$\begin{aligned}
-      &\mathcal I=\{j\in\mathcal T_{\mathrm{deep}}: f_{\max,j}\le0.05,\\
-      &\quad c_{p,j},c_{c,j}\in\mathcal N,\ p_{c,j}\ge0.80\}.
-      \end{aligned}$$
-      <p>$I=|\mathcal I|$。最大原子受力 $f_{\max}$ 以 $\mathrm{eV/\mathring A}$ 计。原胞和常规胞的预测均须非平庸，允许两者的类别不同。</p>
+      <p>深稳候选须通过最大原子力检查，原胞与惯用胞均判为非平庸，且惯用胞非平庸概率 $p_{c,j}$ 至少为 $0.80$。力的单位为 $\mathrm{eV/\mathring A}$。这里的 $\mathcal I$ 表示满足上述高置信条件的结构集合。</p>
+      $$I=\bigl|\{j\in\mathcal T_{\mathrm{deep}}:f_{\max,j}\le0.05,\ c_{p,j},c_{c,j}\in\mathcal N,\ p_{c,j}\ge0.80\}\bigr|$$
     </article>
     <article>
       <h3>填充相容绝缘体候选（$\mathrm{TI}_{\mathrm{fill}}$）</h3>
-      $$\begin{aligned}
-      &\mathcal U=\{j\in\mathcal T:c_{s,j}\in\mathrm{TI/TCI},\ \phi_j=1\},\\
-      &\mathrm{TI}_{\mathrm{fill}}=|\mathcal U|.
-      \end{aligned}$$
-      <p>$\phi_j$ 表示原胞电子填充与空间群约束相容。该条件可排除部分填充不相容的结构，仍需计算能带确认带隙。</p>
+      <p>保存胞判为 TI/TCI 的严格命中中，$\phi_j=1$ 表示原胞电子填充与空间群允许的绝缘态相容。详见<a href="#blind">电子填充与带隙评分</a>。</p>
+      $$\mathrm{TI}_{\mathrm{fill}}=\bigl|\{j\in\mathcal T:c_{s,j}=\mathrm{TI/TCI},\ \phi_j=1\}\bigr|$$
     </article>
     <article>
-      <h3>竞争相扰动稳健候选（$Q_{\mathrm{rob}}$）</h3>
-      $$\begin{aligned}
-      &Q_{\mathrm{rob}}=\sum_{j\in\mathcal I} P_j\,\mathbf 1[d_j^+\le10^{-7}],\\
-      &P_j=C_j\,\mathbf 1[p_j^{\min}\ge0.80,\ m_j<0.10].
-      \end{aligned}$$
-      <p>$p_j^{\min}$ 是三视图中最低的非平庸概率，$m_j=|\mu|_{\max,j}/\mu_{\mathrm B}$。$C_j$ 要求 MP 未知配比、三视图同类、凝聚态与电子奇偶检查通过，绝缘体类还须填充相容。$d_j^+$ 为所有候选上移 $@@shift@@\,\mathrm{meV/atom}$ 后到共建凸包的距离，单位为 $\mathrm{eV/atom}$。</p>
-    </article>
-    <article>
-      <h3>新晶体骨架代表（$K$）</h3>
-      $$\begin{aligned}
-      &K=\sum_{b}\sum_{j\in\mathcal T_b}k_j,\\
-      &k_j=\mathbf 1[\nexists\,y\in\mathcal A_j:\ x_j\sim_{\mathrm{anon}}y].
-      \end{aligned}$$
-      <p>在每个池 $b$ 的每条轨道内按派发顺序核对。$\mathcal A_j$ 包含该候选的原始母体、参考库及此前已选的骨架代表。忽略元素种类后仍无匹配时，才将结构 $x_j$ 计为新代表。</p>
-    </article>
-    <article>
-      <h3>历史几何新颖候选（$T_{\mathrm{fresh}}$）</h3>
-      $$T_{\mathrm{fresh}}=\sum_{j\in\mathcal T}\mathbf 1[\nexists\,y\in\mathcal H_j:\ x_j\simeq y]$$
-      <p>$\mathcal H_j$ 为同配比且可核对坐标的历史记录。保留元素种类，任一方向匹配即视为已见。若再排除仅有配比记录的潜在冲突，五池剩 @@freshmin@@ 个。</p>
-    </article>
-    <article>
-      <h3>封存后带隙排序概率（$G_{\mathrm{eval}}$）</h3>
-      $$G_{\mathrm{eval}}(x)=\widehat{\Pr}\!\left(E_g>0.05\,\mathrm{eV}\mid x\right)$$
-      <p>模型用去污染后的参考数据估计带隙标签超过阈值的概率。该评分仅在搜索结果封存后用于候选排序。</p>
+      <h3>低磁矩严格拓扑（$T_{\mathrm{low}\text{-}\mu}$）</h3>
+      <p>按弛豫终态的最大绝对位点磁矩筛选严格命中。低磁矩与深稳分别统计。能量扰动后的附加检查见<a href="#depth">竞争相稳健性</a>。</p>
+      $$T_{\mathrm{low}\text{-}\mu}=\bigl|\{j\in\mathcal T:|\mu|_{\max,j}<0.10\,\mu_{\mathrm B}\}\bigr|$$
     </article>
   </div>
-  <p class="scope-note">这些指标描述代理模型下的筛选结果。CHGNet 0.4.2 弛豫与由 154,718 个冻结 MP 参考相构建的凸包未覆盖竞争磁序和声子动力学稳定性。XBERT 仅依据对称性指标预测拓扑类别。$G_{\mathrm{eval}}$ 衡量去污染参考集中的带隙标签排序，联合盲评的独立验证集为 @@offtest@@ 条，$\mathrm{AUROC}=@@offauc@@$。所有候选的电子结构与拓扑性质均待含自旋轨道耦合的第一性原理计算（DFT+SOC）检验。</p>
-</section>
+  <p class="callout">全部指标基于冻结的代理评估记录。比较不同策略所用的带隙评分模型 $G_{\mathrm{eval}}$ 在去污染独立验证集（@@offtest@@ 条）上取得 $\mathrm{AUROC}=@@offauc@@$。该分数用于候选排序，不能确定实际带隙或拓扑性质。</p>
 
-<section id="method" hidden>
-  <h1>晶体编辑的闭环架构</h1>
-  <p class="lead"><code>runtime/src/crystal_editor/</code> 下的六个模块分别负责模型通信、编辑工具、谱系记忆、闭环调度、物理评估和基线对照。每个母体保留独立的对话历史。模型依据静态诊断选择性修订首稿，控制器在同一波内统一分配评估席，再将弛豫结果反馈给相应母体。每池三波预算依次为 @@perwave@@ 席。</p>
-  <figure id="flow" class="panel">
-    <picture>
-      <source media="(max-width: 820px)" srcset="assets/architecture-mobile.svg">
-      <img src="assets/architecture.svg" alt="从母体表征、编写程序、静态诊断、选择性复审、全波分席到弛豫反馈的六步闭环">
-    </picture>
-    <figcaption>晶胞编辑与反馈过程 <small>单池 48 个母体，共 200 席</small></figcaption>
-  </figure>
-
-  <h2 id="modules">编辑程序与物理观测</h2>
-  <p>一次提案同时给出父晶胞和有序操作序列。解释器执行全部操作，记录位点的对应关系及几何检查结果。静态仪器只分析给定程序，候选的生成与修订均由模型完成。</p>
-  <div class="duo modules">
-    <article class="panel">
-      <h3>模型协议与缓存</h3>
-      <code class="path">crystal_editor/llm/</code>
-      <p>终轮采用 <code>@@model@@</code>，推理强度为 <code>@@effort@@</code>。所有母体共用固定的 <code>developer</code> 指令前缀，输出须符合严格的 <code>json_schema</code>。各母体之间不共享观测或子代。</p>
-      <p>每轮保留模型回复原文，在可复用的消息末尾设置 <code>prompt_cache_breakpoint</code>，缓存期为 $30\,\mathrm{min}$。请求前预留费用，完成后按普通输入、缓存读写和输出的实际用量核算。</p>
-    </article>
-    <article class="panel">
-      <h3>编辑原语与静态诊断</h3>
-      <code class="path">crystal_editor/tools/</code>
-      <p><code>sub / set / swap</code> 改变位点的元素占据，<code>tile / vac / add</code> 扩胞、删位或加位，<code>shift / strain / shear</code> 调整分数坐标或晶格。另可用 $N$ 指定完整晶格与全部位点，每个母体每波至多采用一次。</p>
-      <p>四种诊断不依赖统计代理模型。其后单独调用 CHGNet 和 XBERT，得到未弛豫结构的静态预测。这两类观测均不占用正式评估席。</p>
-    </article>
+  <h2 id="viewer">候选结构检索与三维晶胞检视</h2>
+  <p>默认展示最终实验中闭环编辑的 @@total@@ 条记录，切换实验可检索全部 @@records@@ 条。选择一行即可比较母体、编辑初态与弛豫终态，并下载对应晶胞。</p>
+  <div class="viewer-filters" role="group" aria-label="候选结构筛选与导出">
+    <label>实验<select id="run">
+      <option value="v5_react">闭环编辑 · 最终实验（@@total@@）</option>
+      <option value="">全部记录（@@records@@）</option>
+      <option value="v4_clean">单轮编辑 · 最终实验（200）</option>
+      <option value="阶段 2">闭环编辑 · 阶段 2（200）</option>
+      <option value="v4 新面板">仪器辅助 · 新母体（96）</option>
+    </select></label>
+    <label>保存胞分类<select id="cls">
+      <option value="">所有类别</option>
+      <option value="TI_or_TCI">TI/TCI</option>
+      <option value="TSM">TSM</option>
+      <option value="trivial">Trivial（平庸）</option>
+    </select></label>
+    <label>命中集合<select id="flag">
+      <option value="">全部候选</option>
+      <option value="T">T · 严格拓扑</option>
+      <option value="deep">深稳拓扑</option>
+      <option value="I">I · 高置信</option>
+      <option value="TI_fill">填充相容</option>
+      <option value="Qrob">竞争相稳健</option>
+      <option value="K">K · 新骨架</option>
+      <option value="T_fresh">历史几何新颖</option>
+      <option value="patch">修订稿</option>
+      <option value="N">新建晶胞</option>
+      <option value="branch">旁支子代</option>
+    </select></label>
+    <label>排序<select id="sort">
+      <option value="">默认顺序</option>
+      <option value="ed">分解能升序</option>
+      <option value="fmax">最大力升序</option>
+      <option value="moment">磁矩升序</option>
+    </select></label>
+    <label>检索<input id="query" type="search" placeholder="化学式、编号、母体、母体组或空间群"></label>
+    <div class="viewer-actions">
+      <button id="reset">重置</button>
+      <button id="exportCsv" class="primary">导出 CSV</button>
+    </div>
   </div>
-  <dl class="instrument">
-    <div><dt><code>inspect_crystal_anatomy</code></dt><dd>识别对称等价位点、局部配位及元素性质，供模型选择编辑对象。</dd></div>
-    <div><dt><code>dry_run_edit_program</code></dt><dd>执行草稿并追踪位点来源，检查过短接触、轨道拆分和与母体的骨架匹配。</dd></div>
-    <div><dt><code>check_physics_priors</code></dt><dd>检查半径失配、形式电荷、磁性位点风险以及原胞电子填充。</dd></div>
-    <div><dt><code>inspect_hull_subsystem</code></dt><dd>从冻结的 154,718 条 MP 记录选取相关化学子系统，在元素守恒条件下求最低能竞争相组合。</dd></div>
-  </dl>
-
-  <h2 id="memory">首稿保护、谱系与跨波调度</h2>
-  <p>首稿须可执行、静态预测成功、未重复提案或派发，且配比在 MP 中未见。若常规胞预测非平庸并同时满足以下条件，复审不得替换该稿。这里采用未舍入的静态量，终态深稳判据另用弛豫后的分解能。</p>
-  <div class="rule-block">
-    $$E_{\mathrm d}^{\mathrm{static}}\le -20\,\mathrm{meV/atom},\qquad |\mu|_{\max}<0.10\,\mu_{\mathrm B},\qquad p_{\mathrm{conv}}\ge0.80$$
-    <p>受保护的 @@lock@@ 个首稿中有 @@sent@@ 个获得正式评估席。保护只限制修订范围，所有提案仍须参与全池排序。</p>
+  <div class="scroll viewer-table" tabindex="0" aria-label="候选结构列表">
+    <table id="candidates" aria-labelledby="viewer">
+      <thead><tr>
+        <th>化学式</th><th>编号</th><th>母体</th><th>空间群</th><th>保存胞</th>
+        <th>分解能<small>meV/atom</small></th><th>最大力<small>eV/Å</small></th>
+        <th>磁矩<small>$\mu_{\mathrm B}$</small></th><th>命中标记</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
   </div>
-  <div class="duo modules">
-    <article class="panel">
-      <h3>谱系记忆与配额</h3>
-      <code class="path">crystal_editor/memory/</code>
-      <p>母体记作 $R$，同一对话中派发的子代按顺序编号为 $F_1,F_2,\ldots$。编辑既可回到 $R$，也可沿任一可用旁支继续。同一母体下，初始几何完全相同的候选只派发一次。</p>
-      <p>约 $10\%$ 的席位优先分给探索候选，其余按静态预测结果排序分配，如有空余再由探索候选补足。每个母体每波至多获得 4 席，同一匿名骨架在同池同轨内累计至多占用 5 席。</p>
-    </article>
-    <article class="panel">
-      <h3>波内复审与批次调度</h3>
-      <code class="path">crystal_editor/agent/</code>
-      <p>模型为每个母体提交十个首稿，复审时最多替换三个。若十个首稿均合规，且至少两个同时满足常规胞预测非平庸、静态分解能不高于 $+5\,\mathrm{meV/atom}$，<code>v5_react</code> 跳过复审。</p>
-      <p><code>v6_fusion</code> 沿用相同对话和分席规则。默认策略 C 在母体骨架已用至少 4 席，或没有常规胞非平庸且静态分解能不高于 $+25\,\mathrm{meV/atom}$ 的合规首稿时复审。整波策略只在预先指定的波次复审。</p>
-    </article>
+  <p id="empty" hidden>未找到匹配结构。请调整检索条件或重置筛选。</p>
+  <div class="viewer-pager">
+    <output id="found" aria-live="polite"></output>
+    <div>
+      <button id="prevPage">上一页</button><span id="pageNumber"></span><button id="nextPage">下一页</button>
+    </div>
   </div>
-  <h2 id="isolation">物理反馈与盲评隔离</h2>
-  <p>搜索阶段可见的是当前母体、候选结构和本轨的物理反馈。历史结果、其他轨道记录、带隙评估模型与外部参考库保持隔离，直到派发顺序与正式结果封存。</p>
-  <div class="duo modules">
-    <article class="panel">
-      <h3>物理评估与访问控制</h3>
-      <code class="path">crystal_editor/physics/</code>
-      <p>CHGNet 弛豫后，以同配比的 MP 凸包为能量参照。XBERT 分别处理保存胞、原胞和常规胞，将三种表示下的分类结果写入反馈。</p>
-      <p>启动时先安装 <code>sys.addaudithook</code>。对传入路径与软链接解析后的路径分别检查，拒绝读取盲评材料。读取输入时还会递归排查历史命中和新颖性等禁用字段。</p>
-    </article>
-    <article class="panel">
-      <h3>独立对照与封存回放</h3>
-      <code class="path">crystal_editor/baselines/</code>
-      <p>开放启发式和化学替位各自维护历史，使用同一套编辑解释器与配额规则。无模型轨不能读取模型凭据，语言模型轨不能调用规则生成器补位。</p>
-      <p>离线回放仅改变历史首稿的复审决策和分席顺序。先确定入选候选，再关联已封存的物理记录与盲评标签，以免结果影响决策。</p>
-    </article>
-  </div>
-</section>
-
-<section id="physics" hidden>
-  <h1>候选晶体的理化特征</h1>
-  <p class="lead">五池闭环轨的 @@reactT@@ 个严格命中中，@@semiCount@@ 个保存胞被判为拓扑半金属，@@insCount@@ 个被判为拓扑绝缘体类。后者在浅稳区的比例更高。以下按能量、受力、磁矩和空间群分析这些预测，并保留从编辑程序到原子坐标的对应关系。</p>
-  <div class="links"><a href="#depth">能量与受力</a><a href="#blind">填充与盲评</a><a href="#viewer">编辑轨迹与晶胞</a></div>
-  <h2 id="depth">凸包深度与竞争相稳健性</h2>
-  <p>分解能 $E_{\mathrm d}$ 是候选弛豫后的每原子预测能量与同配比 MP 最低能混合物之间的差。深稳区和浅稳区分别有 $@@deepCount@@/@@reactT@@$ 和 $@@shallowCount@@/@@reactT@@$ 个命中。下图按保存胞分类，右端标出各能区内绝缘体类所占比例。</p>
-  <div class="duo evidence">
-    <figure class="panel mix">
-      <figcaption>各能区的拓扑类别构成</figcaption>
-      <div class="series-key"><span>半金属</span><span>绝缘体类</span></div>
-      @@bands@@
-      <p class="note">深稳区为 $E_{\mathrm d}\le-25$，浅稳区为 $-25<E_{\mathrm d}<0$，单位为 $\mathrm{meV/atom}$。</p>
-    </figure>
-    <article class="panel criteria">
-      <h3>弛豫收敛与竞争相稳健性</h3>
-      <dl>
-        <div>
-          <dt>残余受力收敛 <span>$f_{\max}\le0.05\,\mathrm{eV/\mathring A}$</span></dt>
-          <dd>@@forceCount@@ / @@reactT@@ <b>@@forceRate@@</b></dd>
-        </div>
-        <div>
-          <dt>低局域磁矩 <span>$|\mu|_{\max}<0.10\,\mu_{\mathrm B}$</span></dt>
-          <dd>@@momentCount@@ / @@reactT@@ <b>@@momentRate@@</b></dd>
-        </div>
-        <div>
-          <dt>凸包扰动稳健 $Q_{\mathrm{rob}}$ <span>$\Delta E=+@@shift@@\,\mathrm{meV/atom}$</span></dt>
-          <dd><small>单轨</small> @@ownQ@@ / @@reactT@@ <b>@@ownQRate@@</b></dd>
-          <dd><small>同池联合</small> @@robustCount@@ / @@reactT@@ <b>@@jointQRate@@</b></dd>
-        </div>
-      </dl>
-    </article>
-  </div>
-  @@depthTable@@
-  <p class="note">受力与磁矩条件分别统计，两个子集可重叠。将候选能量统一上移 $@@shift@@\,\mathrm{meV/atom}$，保持 MP 竞争相的能量不变，重新构建凸包。表中最后一列沿用原终轮的同池联合竞争，另按每轨独立竞争得到 @@ownQ@@ 个稳健候选。</p>
-
-  <h2 id="blind">电子填充与带隙评分</h2>
-  <p>扩胞可能把奇数电子数变成偶数。为避免这种表象，在 $0.10$ 和 $0.01\,\text{Å}$ 两种对称容差下分别还原化学原胞。对每个原胞位点的原子序数 $Z_i$ 求和，得到中性原胞的总电子数 $n_e$。绝缘体类还须与所属空间群允许的填充倍数 $m_g$ 相容。</p>
-  <div class="rule-block">
-    $$n_e(\tau)=\sum_{i\in\mathrm{prim}(\tau)} Z_i,\qquad n_e(\tau)\equiv 0\pmod{m_{g(\tau)}}$$
-    <p>两种容差下 $n_e$ 均须为偶数，且至少有一种满足倍数条件，同时排除该容差下空间群 220 的四电子例外。@@insCount@@ 个绝缘体类候选中有 @@tis@@ 个通过筛查。</p>
-  </div>
-  <div class="duo evidence">
-    <figure class="panel">
-      <figcaption>封存后的带隙评分分布 <small>原终轮 · @@tis@@ 个</small></figcaption>
-      <div class="bins">@@bins@@</div>
-    </figure>
-    <article class="panel">
-      <h3>高分候选的谱系集中度</h3>
-      <p>在 @@tis@@ 个填充相容候选中，$G_{\mathrm{eval}}\ge0.50$ 的 @@high@@ 个仅来自 @@hroots@@ 个母体。其中 @@largest@@ 个来自 <code>@@toproot@@</code>，另一个来自 <code>@@otherroot@@</code>。同一母体的近似替位共享结构特征，不能视为十个独立材料家族。</p>
-      <p class="note">评分估计参考带隙标签超过 $0.05\,\mathrm{eV}$ 的条件概率。分数较高仍可能对应偶然能带闭合。</p>
-    </article>
-  </div>
-
-  <h2 id="purging">参考集去污染与独立验证</h2>
-  <p>封存后，将四轨的 @@offvalid@@ 个有效终态与 @@panelSize@@ 个母体按约简配比及双向宽松匿名骨架匹配，同外部参考集核对。交换参考晶格后任一方向匹配即标记相应连通分量，训练、校准和验证各自整组剔除。联合盲评移除 @@offpurge@@，保留 @@offretained@@ 条有标签记录。</p>
-  @@audit@@
-  <p class="note">去污染后，配比和骨架的五项交集均为零。联合盲评的验证集共 @@offtest@@ 条，$\mathrm{AUROC}=@@offauc@@$。原终轮独立拟合的 $\mathrm{AUROC}=@@originalAuc@@$。两次使用的参考分区不同，数值仅用于检查各自的带隙标签排序能力。</p>
-  <details>
-    <summary>原终轮的参考分区与历史几何</summary>
-    <p>原终轮仅含单轮与闭环两轨。按同样的隔离原则，共剔除 @@groups@@ 个连通分量、@@purged@@ 条记录，保留 @@kept@@ 条。检视器使用这次拟合的分数。</p>
-    @@purge@@
-    <p>历史几何另行核对。冻结的 @@frozen@@ 条既往几何与截至第二阶段的新增记录共计 @@exposed@@ 条。历史新颖性与参考库去污染分别判断，不能相互替代。</p>
-  </details>
-
-  <h2 id="viewer">对称性、配位与编辑轨迹</h2>
-  <p>五池 @@reactT@@ 个命中的终态覆盖 @@spaceCount@@ 个空间群，其中最常见的三个空间群依次为 @@topGroups@@。以下六条轨迹展示了不同编辑程序对位点占据与近邻配位的影响。整轨替换使原有 Wyckoff 等价位点保持相同元素占据，后续弛豫仍可能改变空间群。选择任一轨迹可查看对应晶胞。</p>
-  <div class="examples">@@examples@@</div>
-  <p class="note">距离取所列中心元素的首个位点到指定近邻的周期距离，按保存的坐标计算。替位前后的近邻距离可描述局部几何调整，无法单独确定原子半径、晶格应变和磁序各自的能量贡献。</p>
-
-  <h3 id="browser">三维晶胞检视器</h3>
-  <p>可检索全部 @@records@@ 条记录，包括终轮两轨 1,200 席、第二阶段闭环轨 200 席及 v4 新面板工具轨 96 席。在母体、编辑初态和弛豫终态之间切换时，晶格矢量与分数坐标随所选晶胞同步更新。</p>
-  <div class="controls filters">
-    <label>实验<select id="run"><option value="">全部实验</option><option>终轮</option><option>阶段 2</option><option>v4 新面板</option></select></label>
-    <label>条件<select id="flag"><option value="">全部候选</option><option value="T">严格命中</option><option value="T_fresh">历史新颖</option><option value="Qrob">竞争相稳健</option><option value="TI_fill">填充相容</option><option value="I">高置信候选</option><option value="K">新骨架</option><option value="deep">深稳候选</option><option value="patch">修订稿</option><option value="N">新建晶胞</option><option value="branch">第二个及以后子代</option></select></label>
-    <label>检索<input id="query" type="search" placeholder="化学式、母体、池名或策略"></label>
-    <button id="reset">重置</button><output id="found" aria-live="polite"></output>
-  </div>
-  <label class="choose">匹配记录<select id="choice"></select></label>
+  <p class="note">表中物理量取自弛豫终态。最终实验的 $Q_{\mathrm{rob}}$ 按同组联合竞争计算，闭环编辑保留 @@robustCount@@ 个。CSV 导出全部筛选结果。</p>
   <div id="inspector" class="panel">
-    <div class="bandhead"><h3 id="formula"></h3><button id="download">下载结构 JSON</button></div>
+    <div class="bandhead">
+      <h3 id="formula"></h3>
+      <div class="viewer-actions">
+        <button id="downloadCif" class="primary">下载 CIF</button>
+        <button id="download">下载 JSON</button>
+      </div>
+    </div>
     <p class="note" id="detail"></p><div class="facts" id="facts"></div>
     <div class="controls" id="cells"><button data-cell="root">母体 R</button><button data-cell="raw">编辑初态</button><button data-cell="final">弛豫终态</button></div>
     <div class="duo structure">
@@ -323,205 +290,421 @@
         <h4>分数坐标</h4><div id="coords"></div>
       </div>
     </div>
-    <h4 id="lineage">同一母体的派发记录</h4>
+    <h4 id="lineage">同一母体的评估记录</h4>
     <div class="chain" id="family"></div><p id="ancestry" class="note"></p>
     <div id="trace"></div>
   </div>
 </section>
 
-<section id="experiments" hidden>
-  <h1>受控实验与方法演进</h1>
-  <p class="lead">早期实验分别考察静态诊断能否修复局部风险、分席顺序能否改变正式评估产出。终轮将预算固定在每池 200 席，比较不同提案方法。各阶段的母体筛选条件、目标和预算密度有变化，跨阶段的绝对产率仅作描述。</p>
-  <div class="links"><a href="#v31">早期实验</a><a href="#nollm">五池对照</a><a href="#paired">池 3 配对</a><a href="#gears">双速回放</a><a href="#budget">资源核算</a></div>
+<section id="method" hidden>
+  <h1>系统架构</h1>
+  <p class="lead">CrystalEditor 由大语言模型直接编写晶体编辑程序，修改原子占位、分数坐标与晶格。静态诊断用于修订首稿，后续编辑以弛豫结果为依据。姐妹项目 CrystalScout 则由对称性算子生成候选，智能体负责规划与选优。</p>
+  <figure id="flow">
+    <figcaption>编辑程序生成、诊断修订与跨轮反馈 <small>每组 48 个母体，三轮分别评估 @@perwave@@ 次</small></figcaption>
+    <picture>
+      <source media="(max-width: 800px)" srcset="assets/architecture-mobile.svg">
+      <img src="assets/architecture.svg" alt="大语言模型编写晶体编辑程序，经执行、诊断修订和静态筛选后，入选结构接受弛豫。后续编辑使用同一母体的反馈，名单冻结后独立盲评。">
+    </picture>
+  </figure>
 
-  <h2 id="v31">方法演进：从静态风险诊断到配额分席</h2>
-  <p>v2 在 @@v2roots@@ 个母体上配对比较模型自审和仪器辅助修订，每轨 @@v2n@@ 个正式评估席。两轨分别得到 @@v2r@@ 和 @@v2t@@ 个填充相容的绝缘体类候选。仪器辅助相对自审的产率差为 $@@v2diff@@\,\mathrm{pp}$，$95\%\,\mathrm{CI}\,@@v2ci@@\,\mathrm{pp}$，双侧 $p=@@v2p@@$。</p>
-  <div class="duo early">
+  <h2 id="modules">编辑程序与静态诊断</h2>
+  <p>每次提案包含父晶胞和有序操作序列。解释器执行操作并记录位点对应关系，模型根据诊断结果修改程序。</p>
+  <div class="duo modules">
     <article class="panel">
-      <h3>v3.1 的首稿风险与修复</h3>
-      <p>隔离宽松匹配的骨架后，分别评估通用任务和绝缘体类定向任务。固定与动态实验合计 @@n3@@ 席，得到 @@t3@@ 个严格命中，产率为 $@@v3rate@@$。</p>
-      <p>对通用任务中暴露风险的首稿，按同一候选位置记录修复数。仪器辅助提高了部分风险的修复比例，但预设的 @@holm@@ 项终点比较经 Holm 校正后，最小 $p=@@minp@@$。</p>
+      <h3>模型协议与缓存</h3>
+      <a class="path" href="runtime/src/crystal_editor/llm/v5_protocol.py">模型对话协议源码</a>
+      <p>最终实验使用 @@model@@，推理强度设为 @@effort@@。各母体共用固定的指令前缀，分别保留对话历史，输出须符合预定的 JSON 格式。</p>
+      <p>历史回复原样保留，指令前缀的缓存有效期为 $30\,\mathrm{min}$。请求费用按实际输入、缓存读写与输出量核算。</p>
     </article>
     <article class="panel">
-      <h3>v4 的第二波重分配</h3>
-      <p>冻结通用任务的首稿与第二波候选，在 @@n4@@ 席中改派 @@swaps@@ 席。历史实验复用相同几何的记录，对 @@calcs@@ 个此前未测的结构补做弛豫。</p>
-      <p>严格命中率从 $@@pre@@$ 提高至 $@@post@@$，差值为 $@@inc@@\,\mathrm{pp}$，跨轨去重后净增 @@incT@@ 个命中。这项诊断仅改变已有候选的分配，未提供独立重复的置信区间。</p>
+      <h3>编辑原语与静态诊断</h3>
+      <a class="path" href="runtime/src/crystal_editor/tools/editor_tools.py">静态诊断工具源码</a>
+      <p><code>sub / set / swap</code> 修改元素占位，<code>tile / vac / add</code> 执行扩胞、删位与加位，<code>shift / strain / shear</code> 调整坐标或晶格。每个母体每轮至多用一次 $N$ 新建完整晶胞。</p>
+      <p>四项静态诊断检查结构与化学约束，随后由 CHGNet 和 XBERT 评估未弛豫结构。两类检查均不计入正式评估预算。</p>
     </article>
   </div>
-  @@repair@@
-  <p class="note">分母为首稿中暴露该风险的位置数，分子为同一位置完成有效修复的次数。局部修复与最终命中是两个不同终点。</p>
-  <details>
-    <summary>v3.1 固定实验及 Holm 校正的预设检验</summary>
-    <p>通用任务为 <code>general</code>，绝缘体类定向任务为 <code>ti_focused</code>。每个任务内，仪器辅助修订分别与单轮及自审配对。区间按母体重采样，校正应用于同一组预设检验的双侧概率。</p>
-    @@fixed@@
-    @@holmTable@@
-  </details>
-  <p>v4 在新面板上比较三轨，每轨 96 席。原单轮、新单轮及仪器辅助轨分别得到 11、17、20 个严格命中。仪器辅助轨有 @@v4patch@@ 个修订稿进入静态筛选，@@v4sent@@ 个获正式席。到 v5，控制器允许从同一母体的多个弛豫子代继续编辑，并保护满足静态阈值的首稿。</p>
-  @@v4table@@
+  <dl class="instrument">
+    <div><dt>晶体结构分析</dt><dd>识别对称等价位点、局部配位与元素性质。</dd></div>
+    <div><dt>编辑程序试运行</dt><dd>试执行程序，检查位点来源、过短接触、对称等价位点的分裂和骨架变化。</dd></div>
+    <div><dt>物理先验检查</dt><dd>检查半径失配、形式电荷、磁性风险与原胞电子填充。</dd></div>
+    <div><dt>相图子系统分析</dt><dd>从 154,718 条 MP 参考相中提取相关化学子系统，求解元素守恒下的最低能竞争相组合。</dd></div>
+  </dl>
 
-  <h2 id="nollm">五池闭环编辑与无模型对照</h2>
-  <p>每池 48 个母体，A、B、C 层分别为 22、3、23 个。三轨在相同母体上独立使用相同的配额和分席算法，五池合计每轨 1,000 个预算席。开放启发式、化学替位和闭环编辑的预算产率分别为 $@@offopen@@$、$@@offrule@@$ 和 $@@globalT@@$。</p>
-  <p>以每个母体为配对单位，闭环相对化学替位的差值为 <strong>@@ruleEffect@@</strong>。相对开放启发式的差值为 @@openEffect@@。化学替位共实派 @@offf@@ 席，另有 @@offempty@@ 个空席。以各轨固定实派数为分母，闭环相对化学替位的差值为 @@actualEffect@@。</p>
+  <h2 id="memory">首稿保护、谱系记忆与预算分配</h2>
+  <p>首稿须可执行，静态预测须有效，配比在 MP 中未见，且不得与既有提案或已提交评估的结构重复。若惯用胞预测为非平庸且满足下列静态条件，复审时保留该稿。</p>
+  <div class="rule-block">
+    $$E_{\mathrm d}^{\mathrm{static}}\le -20\,\mathrm{meV/atom},\qquad |\mu|_{\max}<0.10\,\mu_{\mathrm B},\qquad p_{\mathrm{conv}}\ge0.80$$
+    <p>@@lock@@ 个受保护首稿中，@@sent@@ 个获得正式评估名额。保护只限制改稿，评估名额仍按同组候选的统一排名分配。</p>
+  </div>
+  <div class="duo modules">
+    <article class="panel">
+      <h3>谱系记忆与配额</h3>
+      <a class="path" href="runtime/src/crystal_editor/memory/editor_select.py">候选筛选规则源码</a>
+      <p>母体记作 $R$，提交正式评估的子代依次记作 $F_1,F_2,\ldots$。模型可从母体重新开始，也可继续编辑任一已有子代。对同一母体，初始几何相同的候选只提交一次。</p>
+      <p>约 $10\%$ 的评估名额优先用于探索。每个母体每轮至多获得 4 个名额。同一策略在同一母体组内，对每种匿名骨架累计至多评估 5 次。</p>
+    </article>
+    <article class="panel">
+      <h3>轮内复审与批次调度</h3>
+      <a class="path" href="runtime/src/crystal_editor/agent/v5_control.py">闭环编辑流程源码</a>
+      <p>每个活跃母体提交十个首稿，复审最多替换三个。若首稿全部合规，且至少两个惯用胞非平庸、静态分解能不高于 $+5\,\mathrm{meV/atom}$，闭环编辑跳过复审。</p>
+      <p>自适应复审回放沿用相同的对话与名额分配机制。默认策略 C 根据首稿质量和已用骨架配额决定是否复审，固定轮次的策略则仅在指定轮次复审。</p>
+    </article>
+  </div>
+  <h2 id="isolation">搜索阶段的数据隔离与最终评估</h2>
+  <p>搜索只使用当前母体、同一策略生成的候选及已返回的物理观测。名单冻结前，搜索过程无法访问历史实验、其他策略的记录、带隙评分模型或新颖性参考库。</p>
+  <div class="duo modules">
+    <article class="panel">
+      <h3>物理评估与访问控制</h3>
+      <a class="path" href="runtime/src/crystal_editor/physics/editor_boundary.py">数据访问规则源码</a>
+      <p>CHGNet 弛豫后，按固定 MP 凸包计算分解能。XBERT 分别对保存胞、原胞和惯用胞分类，结果只反馈给生成该候选的策略。</p>
+      <p>Python 审计钩子同时检查原始路径与解析符号链接后的路径。系统递归检查输入，拒绝含有历史命中或新颖性字段的记录。</p>
+    </article>
+    <article class="panel">
+      <h3>独立对照与离线回放</h3>
+      <a class="path" href="runtime/src/crystal_editor/baselines/nollm.py">无模型对照流程源码</a>
+      <p>开放启发式与化学替位分别维护历史记录，共用编辑解释器和配额规则。无模型对照不能读取模型凭据，使用模型的策略不能调用规则生成器补充候选。</p>
+      <p>离线回放先确定复审结果与评估名额分配，再匹配已冻结的物理记录和盲评标签。</p>
+    </article>
+  </div>
+</section>
+
+<section id="physics" hidden>
+  <h1>理化特征</h1>
+  <p class="lead">闭环编辑的 @@total@@ 个弛豫末态覆盖 @@elementCount@@ 种元素和 @@allSpaceCount@@ 个空间群。@@reactT@@ 个严格命中涉及 @@spaceCount@@ 个空间群，包含 @@newFrameworks@@ 个按组累计的新骨架代表。</p>
+  <figure class="panel composition-plot">
+    <figcaption>元素在末态中的出现频次 <small>每个结构对同一元素只计一次</small></figcaption>
+    <div id="elementGrid" aria-label="按末态元素筛选结构">@@elements@@</div>
+    <p class="note">按组分数统计，@@components@@。颜色越深，元素出现频次越高。点击元素可检视对应末态。</p>
+  </figure>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="blind">电子填充与带隙评分</h2>
+      <p>扩胞可能掩盖原胞电子数的奇偶性。分别以 $0.10$ 和 $0.01\,\mathrm{\mathring A}$ 的容差还原原胞，两组电子数均须为偶数，且至少一组满足空间群填充条件。名单冻结后另用 $G_{\mathrm{eval}}$ 对候选排序。</p>
+      <div id="gap-score">
+        $$\begin{gathered}
+        n_e(\tau)=\sum_{i\in\mathrm{prim}(\tau)}Z_i\\
+        \forall\tau:\ n_e(\tau)\in2\mathbb Z\\
+        \exists\tau:\ n_e(\tau)\in\mathcal F(g_\tau)\\
+        G_{\mathrm{eval}}(x)=\widehat{\Pr}(E_g>0.05\,\mathrm{eV}\mid x)
+        \end{gathered}$$
+        <p>@@insCount@@ 个严格 TI/TCI 命中中，<strong>@@tis@@ 个</strong>通过填充检验。联合盲评验证集含 @@offtest@@ 条记录，五项重叠检查均为零，$\mathrm{AUROC}=@@offauc@@$。</p>
+      </div>
+    </div>
+    <figure class="panel">
+      <figcaption>名单冻结后的带隙评分分布 <small>@@tis@@ 个填充相容候选</small></figcaption>
+      <div id="gapScores" class="measures">@@bins@@</div>
+      <p class="note">在原始最终实验中，$G_{\mathrm{eval}}\ge0.50$ 的 @@high@@ 个候选来自 @@hroots@@ 个母体。@@toproot@@ 贡献 @@largest@@ 个，@@otherroot@@ 贡献 1 个。</p>
+    </figure>
+  </article>
+  <details id="purging">
+    <summary>查看五阶段去污染与重叠检查</summary>
+    <p>按约化配比和双向匿名骨架匹配，移除与 @@offvalid@@ 个有效末态及 @@panelSize@@ 个母体重叠的连通分量。联合盲评剔除 @@offpurge@@，保留 @@offretained@@ 条记录。末五列为剔除后的交集数。</p>
+    @@audit@@
+    <p>最终实验的独立盲评剔除 @@groups@@ 组、@@purged@@ 条记录，保留 @@kept@@ 条，验证集 $\mathrm{AUROC}=@@originalAuc@@$。分布图与检视器使用该次评分，跨策略比较使用联合盲评评分。</p>
+    @@purge@@
+    <p>$Z_i$ 为原子序数，$\mathcal F(g_\tau)$ 为对应空间群允许的填充集合，空间群 220 的四电子填充是例外，须从允许的集合中排除。填充相容不能单独确定带隙。</p>
+  </details>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="geometry">局域磁矩、残余受力与体积</h2>
+      <p>较大的局域磁矩可能限制非磁拓扑分类器的适用范围。最大原子力用于检查弛豫程度，每原子体积用于识别异常压缩或膨胀。</p>
+      $$\begin{gathered}
+      |\mu|_{\max}<0.10\,\mu_{\mathrm B},\quad f_{\max}\le 0.05\,\mathrm{eV/\mathring A}\\
+      V/N\in[5,50]\,\mathrm{\mathring A}^3/\mathrm{atom}
+      \end{gathered}$$
+      <p>@@reactT@@ 个严格命中中，<strong>@@forceCount@@ 个（@@forceRate@@）</strong>满足受力条件，<strong>@@momentCount@@ 个（@@momentRate@@）</strong>满足低磁矩条件。全部末态的每原子体积为 @@volumeRange@@ Å³/atom，中位数为 @@medianVolume@@ Å³/atom。</p>
+    </div>
+    <figure class="panel">
+      <figcaption>弛豫后的每原子体积 <small>@@total@@ 个末态 · Å³/atom</small></figcaption>
+      <div id="volumes" class="measures">@@volumeBars@@</div>
+      <p class="note">体积分布统计全部弛豫末态。受力与磁矩条件分别在严格命中中检查。</p>
+    </figure>
+  </article>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="depth">相竞争与能量扰动</h2>
+      <p>近凸包候选的排序可能受能量偏差影响。固定 MP 参考相，将候选能量统一上移 $\Delta=+@@shift@@\,\mathrm{meV/atom}$，重建竞争凸包 $H_\Delta$，再从高置信候选中筛选稳健子集。</p>
+      <div id="robustness">
+        $$\begin{gathered}
+        d_j^+(\Delta)=E_j+\Delta-H_\Delta(x_j)\\
+        Q_{\mathrm{rob}}=\sum_{j\in\mathcal I} P_j\,\mathbf 1[d_j^+(\Delta)\le10^{-4}]
+        \end{gathered}$$
+        <p>@@reactT@@ 个严格命中中，深稳候选 <strong>@@deepCount@@ 个（@@deepPct@@）</strong>，浅稳候选 @@shallowCount@@ 个。能量上移后，单策略独立竞争保留 <strong>@@ownQ@@ 个</strong>，同组联合竞争保留 @@robustCount@@ 个。</p>
+      </div>
+    </div>
+    <figure class="panel">
+      <figcaption>各项物理判据的命中数 <small>@@total@@ 次正式评估</small></figcaption>
+      <div id="funnel" class="measures">@@funnel@@</div>
+      <p class="note">深稳区与浅稳区的 TI/TCI 占比分别为 @@deepTI@@ 和 @@shallowTI@@。低磁矩与深稳为独立筛选条件。</p>
+    </figure>
+  </article>
+  <details id="depthBreakdown">
+    <summary>查看深浅稳区分项与竞争相判据</summary>
+    @@depthTable@@
+    <p>深稳区包含 $-25\,\mathrm{meV/atom}$ 的边界值。$H_\Delta(x_j)$ 表示配比 $x_j$ 处的凸包能量，单位为 $\mathrm{meV/atom}$。表中末列采用最终实验的组内联合竞争，条形图采用单策略独立竞争。</p>
+    $$P_j=C_j\,\mathbf 1[p_j^{\min}\ge0.80,\ m_j<0.10]$$
+    <p>惯用胞非平庸概率为 $p_{\mathrm{conv}}=1-P_{\mathrm{conv}}(\mathrm{Trivial})$。$p_j^{\min}$ 为三种晶胞表示中最低的非平庸概率，$m_j=|\mu|_{\max,j}/\mu_{\mathrm B}$。$C_j$ 要求 MP 未知配比、三种表示同类、凝聚态及电子奇偶检查通过，绝缘体类还须填充相容。</p>
+  </details>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="agreement">晶胞表示与新骨架覆盖</h2>
+      <p>同一结构在原胞与惯用胞下可能获得不同预测。高置信筛选要求两种表示均非平庸。新骨架统计则忽略元素种类，在各母体组内按提交评估的顺序识别与母体、参考库和已有代表均不匹配的结构。</p>
+      $$\begin{gathered}
+      c_{\mathrm{prim}},c_{\mathrm{conv}}\in\mathcal N,\quad p_{\mathrm{conv}}\ge0.80\\
+      k_j=\mathbf 1[\nexists\,y\in\mathcal A_j:x_j\sim_{\mathrm{anon}}y]
+      \end{gathered}$$
+      <p>原胞与惯用胞在 <strong>@@agreement@@ 个末态（@@agreementRate@@）</strong>上分类相同。严格命中覆盖 @@spaceCount@@ 个空间群，最常见的三个为 @@topGroups@@，共有 <strong>@@newFrameworks@@ 个新骨架代表</strong>。</p>
+    </div>
+    <figure class="panel">
+      <figcaption>拓扑预测的表示依赖性 <small>行为原胞，列为惯用胞 · @@total@@ 个末态</small></figcaption>
+      <div id="matrix">@@cellMatrix@@</div>
+      <p class="note">非对角线记录表明，原胞与惯用胞在 @@changedRate@@ 的末态（@@changedCells@@/@@total@@）上分类不同。保存胞与原胞有 @@savedDiff@@ 个末态分类不同。</p>
+    </figure>
+  </article>
+</section>
+
+<section id="experiments" hidden>
+  <h1>实验对比</h1>
+  <p class="lead">在 5 个母体组的等预算对照中，开放启发式、化学替位和闭环编辑的严格命中率分别为 @@offopen@@、@@offrule@@ 和 @@globalT@@。第 3 组另设单轮编辑对照，闭环编辑增加的命中主要来自浅稳区。</p>
+  <div class="comparison-visuals">
+    <figure class="panel arm-plot">
+      <figcaption>各策略的最终命中数</figcaption>
+      <div id="groupScope" class="switches" role="group" aria-label="策略比较范围">
+        <button data-range="all" aria-pressed="true">全部 5 组 · 预算 @@total@@ 次</button>
+        <button data-range="pool3" aria-pressed="false">第 3 组 · 预算 @@n@@ 次</button>
+      </div>
+      <div id="groupMetric" class="switches" role="group" aria-label="策略比较指标">
+        <button data-field="T" aria-pressed="true">$T$ · 严格拓扑</button>
+        <button data-field="deep_T">$T_{\mathrm{deep}}$ · 深稳</button>
+        <button data-field="I">$I$ · 高置信</button>
+        <button data-field="TI_fill">$\mathrm{TI}_{\mathrm{fill}}$ · 填充相容</button>
+        <button data-field="K">$K$ · 新骨架</button>
+      </div>
+      <div id="armBars">
+        <div data-group="all">@@off5@@</div>
+        <div data-group="pool3" hidden>@@off3@@</div>
+      </div>
+      <p class="note" id="groupSummary" aria-live="polite"></p>
+    </figure>
+    <figure class="panel curves">
+      <figcaption>相同预算下的累计命中 <small>5 组合计预算 @@total@@ 次</small></figcaption>
+      <div class="curve-switch" role="group" aria-label="累计指标">
+        <button data-curve="T">$T$ · 严格拓扑</button>
+        <button data-curve="deep_T">$T_{\mathrm{deep}}$ · 深稳</button>
+        <button data-curve="I">$I$ · 高置信</button>
+      </div>
+      <svg id="experimentCurve" role="img" aria-label="三种策略的累计命中数"></svg>
+      <div class="experiment-key" aria-live="polite">
+        <div data-arm="v5_react">闭环编辑<b></b></div>
+        <div data-arm="no_llm_rule">化学替位<b></b></div>
+        <div data-arm="no_llm_open">开放启发式<b></b></div>
+      </div>
+      <p class="note">横轴按评估预算的分配顺序累计，未使用的名额计入预算但不增加命中数。</p>
+    </figure>
+  </div>
+
+  <h2 id="nollm">5 个母体组的三种策略对照</h2>
+  <p>三种策略共用 @@panelSize@@ 个母体，各有 @@total@@ 次评估预算。以母体 $r$ 为配对单位，$Y_{a,r}$ 表示策略 $a$ 在该母体上的严格命中数。未获得评估名额的母体记零。</p>
+  $$D_r=Y_{\mathrm{right},r}-Y_{\mathrm{left},r},\qquad \Delta_{\mathrm{pp}}=\frac{100}{B}\sum_r D_r$$
+  <div class="counts">
+    <div>
+      <strong>@@openGain@@ pp</strong>
+      <p>闭环编辑相对开放启发式<br>@@reactT@@ 对 @@openCount@@ 个严格命中，$p=@@openP@@$</p>
+    </div>
+    <div>
+      <strong>+@@offgain@@ pp</strong>
+      <p>闭环编辑相对化学替位<br>@@reactT@@ 对 @@ruleCount@@ 个严格命中，$p=@@offp@@$<br>$95\%\,\mathrm{CI}\,@@offci@@\,\mathrm{pp}$</p>
+    </div>
+    <div>
+      <strong>@@newFrameworks@@ vs @@ruleK@@</strong>
+      <p>闭环编辑与化学替位的新骨架代表数<br>按各组内首次出现的匿名骨架统计。</p>
+    </div>
+  </div>
   <div class="panel comparison" id="mainComparison">
     <div class="controls">
-      <label>比较范围<select id="offscope"><option value="all">五池合计</option><option value="pool3">池 3 · 四轨</option><option value="pool1">池 1</option><option value="pool2">池 2</option><option value="pool4">池 4</option><option value="pool5">池 5</option></select></label>
+      <label>比较范围<select id="offscope"><option value="all">5 组合计</option><option value="pool3">第 3 组 · 四种策略</option><option value="pool1">第 1 组</option><option value="pool2">第 2 组</option><option value="pool4">第 4 组</option><option value="pool5">第 5 组</option></select></label>
       <label>评估终点<select id="offfield">@@offoptions@@</select></label>
     </div>
     <div id="offrates"></div>
-    <p class="note">下表以右轨减左轨。实派列将各轨实际派发数固定，供分母敏感性分析使用。宽表可水平滚动。</p>
+    <p class="note">差值为右侧策略的产率减去左侧策略的产率。预算产率以预分配的评估预算为分母，实际产率以各策略的正式评估次数为分母。</p>
     <div id="offpairs"></div>
   </div>
-  <p>设 $Y_{a,r}$ 为轨道 $a$ 中母体 $r$ 的命中数，未获席母体记零。对于等预算的两轨，先在同一母体内求差，再除以对应范围内每轨的共同预算 $B$。</p>
-  <div class="rule-block">
-    $$D_r=Y_{\mathrm{right},r}-Y_{\mathrm{left},r},\qquad \Delta_{\mathrm{pp}}=\frac{100}{B}\sum_r D_r$$
-    <p>按池和母体分层，以同一母体的两轨记录为一对，重采样 20,000 次，计算百分位法 $95\%$ 置信区间。双侧精确检验逐个母体翻转 $D_r$ 的符号。五池差值均为正，整池翻转得到 $p=@@offpoolp@@$。除严格命中率外，其余终点和多组比较用于探索，未做多重校正。</p>
+  <div class="duo chart-text">
+    <figure class="panel">
+      <figcaption>闭环编辑的组间差异 <small>每组 200 次评估</small></figcaption>
+      <img src="assets/pools.svg" alt="闭环编辑在 5 个母体组的严格命中率，第 3 组最高">
+    </figure>
+    <div>
+      <p>闭环编辑在各组的严格命中率为 <strong>@@minRate@@–@@maxRate@@</strong>，组间样本标准差为 $@@sd@@\,\mathrm{pp}$，按组翻转符号的检验结果为 $p=@@offpoolp@@$。</p>
+      <p>按单策略独立竞争计算，闭环编辑与化学替位分别保留 @@ownQ@@ 和 @@ruleRobust@@ 个稳健候选。差值为 @@robustEffect@@，未达到显著水平。</p>
+    </div>
   </div>
-  <p>在同一组五池对照中，每轨 1,000 个预算席，化学替位和闭环编辑分别得到 @@ruleRobust@@ 和 @@ownQ@@ 个单轨竞争下的稳健候选。产率差为 @@robustEffect@@。区间包含零，严格命中率的提高尚不能说明稳健候选率也有提高。</p>
   <details>
-    <summary>两种无模型策略、补充提案与分波派发记录</summary>
-    <p><code>no_llm_open</code> 按元素半径、电负性和价态等信息生成替换，另尝试扩胞、删位、平移和加位。<code>no_llm_rule</code> 对整轨、双轨及单点替位按化学相似度排序。两者均在同一母体的有效子代中，优先选取保存胞预测非平庸且弛豫后分解能最低的结构。</p>
-    <p>池 3 化学替位轨在第三波使用全部母体后只分出 42 个席位，低于 52 席预算。盲态下增订统一规则，允许尚未达到 4 席且父体骨架仍有配额的母体各追加一批排序替位，每批至多 10 个。新旧候选合并重新分席，保留原静态准入和多样性限制。</p>
+    <summary>配对检验、补充提案与各轮正式评估</summary>
+    <p>按母体组及 A/B/C 层进行 20,000 次配对重采样，构造百分位置信区间。双侧精确检验按母体翻转差值符号。严格命中率以外的比较为探索性分析，未校正多重比较。</p>
+    <div class="rule-block">
+      $$p_{\min}=\frac{2}{2^5}=@@offpoolp@@$$
+      <p>同一轮的候选竞争有限的评估名额，按母体独立翻转差值符号所需的可交换性可能不成立。若改为按组翻转，5 个母体组只有 32 种符号组合，上式给出双侧检验可达到的最小概率。</p>
+    </div>
+    <p>在相同的评估预算下，闭环编辑比化学替位多获得 @@extraHits@@ 个严格命中，产率差为 @@ruleEffect@@。化学替位实际提交 @@offf@@ 次评估，空缺 @@offempty@@ 个名额，实际产率为 @@offreal@@。按各策略的正式评估次数计算，产率差为 @@actualEffect@@。</p>
+    <p>第 3 组的化学替位策略在第三轮初选时仅选出 42 个候选。揭盲前统一允许仍有配额的母体各补提至多 10 个候选，再分配评估名额。两种无模型策略共追加 @@offextra@@ 次静态测量，提交 @@offactual@@ 次正式评估，其中开放启发式在第 5 组有一次资源保护失败。</p>
     @@offwaves@@
-    <p>两条无模型轨共追加 @@offextra@@ 次静态测量。补充候选可能替代原有入选方案，因此补批入选数可能高于净增席位。两轨实派 @@offactual@@ 席，开放轨池 5 有一次资源保护失败，仍计入分母。</p>
     @@waveSummary@@
   </details>
   <details>
-    <summary>全部轨道的逐池终点计数</summary>
-    <p>$Q_{\mathrm{rob}}$ 在每池内按单轨独立竞争计算。G20 和 G50 限于填充相容的绝缘体类候选，使用联合盲评重拟合的 $G_{\mathrm{eval}}$，阈值分别为 $0.20$ 和 $0.50$。</p>
+    <summary>各母体组和策略的完整终点计数</summary>
+    <p>下表按单策略独立竞争计算 $Q_{\mathrm{rob}}$。G20 和 G50 分别要求填充相容、联合盲评带隙评分至少为 $0.20$ 和 $0.50$。</p>
     @@offtable@@
+    <p>下表给出最终实验中闭环编辑的分组结果，稳健性按同组联合竞争计算。</p>
+    @@pooltable@@
   </details>
-  <div class="duo chart-text">
-    <figure class="panel"><figcaption>闭环轨的池间差异 <small>每池 200 席</small></figcaption><img src="assets/pools.svg" alt="五池闭环轨的严格命中率，池 3 最高"></figure>
-    <article>
-      <h3>母体构成与产率差异</h3>
-      <p>各池的分层比例和三波预算相同，严格命中率仍分布在 $@@minRate@@$ 至 $@@maxRate@@$ 之间，样本标准差为 $@@sd@@\,\mathrm{pp}$。单轮对照预先抽中池 3，恰逢闭环轨产率最高的一池。</p>
-      <p>终轮允许高对称、近凸包的已知结构原型作为起点。不同母体的子代共享局部环境，同波母体又竞争席位。两种依赖关系都限制了按候选逐个独立抽样的解释。</p>
-    </article>
-  </div>
-  @@pooltable@@
+  <details id="novelty">
+    <summary>新骨架代表与历史几何新颖性的判据</summary>
+    <div class="duo">
+      <article>
+        <h3>新骨架代表</h3>
+        <p>在母体组 $b$ 内，按各策略提交评估的顺序比较。$\mathcal A_j$ 包含对应母体、参考库和此前选出的匿名骨架代表。</p>
+        $$\begin{gathered}
+        K=\sum_b\sum_{j\in\mathcal T_b} k_j\\
+        k_j=\mathbf 1[\nexists\,y\in\mathcal A_j:x_j\sim_{\mathrm{anon}}y]
+        \end{gathered}$$
+      </article>
+      <article>
+        <h3>历史几何新颖性</h3>
+        <p>可核对的历史记录由 @@frozen@@ 条扩至 @@exposed@@ 条。与同配比历史几何 $\mathcal H_j$ 双向匹配后，@@freshCount@@ 个严格命中未见匹配。进一步排除仅有配比记录的冲突后保留 @@freshmin@@ 个。</p>
+        $$T_{\mathrm{fresh}}=\sum_{j\in\mathcal T}\mathbf 1[\nexists\,y\in\mathcal H_j:x_j\simeq y]$$
+      </article>
+    </div>
+  </details>
 
-  <h2 id="paired">池 3 的四轨等预算比较</h2>
-  <p>池 3 的四轨使用相同的 48 个母体，每轨预算 @@n@@ 席。开放启发式、化学替位、单轮模型和闭环编辑的预算产率依次为 $17.0\% \to 29.0\% \to 50.5\% \to 68.0\%$。化学替位实派 @@ruleSent@@ 席，其余三轨均为 200 席。化学替位至单轮模型的增量为 @@singleEffect@@。单轮至闭环的增量为 @@loopEffect@@。</p>
-  @@paired@@
-  <p class="note">表中 v4 和 v5 分别为单轮与闭环轨，胜、平、负按母体统计。此表沿用原终轮的同池联合竞争。深稳候选、高置信候选和竞争相稳健候选的差值区间均含零，未观察到足以确认这些终点同步改善的证据。</p>
+  <h2 id="paired">第 3 组母体的四种策略配对对照</h2>
+  <p>四种策略共用 48 个母体，评估预算均为 @@n@@ 次。化学替位实际提交 @@ruleSent@@ 次评估。单轮编辑仅保留最近选出的最佳子代，闭环编辑可沿多个历史子代续编并修订首稿。</p>
+  <div class="paired-review">
+    <figure class="panel">
+      <figcaption>第 3 组 等预算对照</figcaption>
+      <div class="switches" id="pairMode" role="group" aria-label="第 3 组 对照内容">
+        <button data-pair="summary" aria-pressed="true">四种策略总览</button>
+        <button data-pair="endpoints" aria-pressed="false">单轮与闭环 · 8 项终点</button>
+        <button data-pair="parts" aria-pressed="false">能区与编辑来源</button>
+      </div>
+      <div data-review="summary">
+        @@poolOverview@@
+        <p class="note">产率以评估预算为分母。填充列为填充相容的严格 TI/TCI 命中数。</p>
+      </div>
+      <div data-review="endpoints" hidden>
+        @@paired@@
+        <p class="note">闭环编辑相对单轮编辑的严格命中率差为 @@loopEffect@@。胜、平、负按母体统计，$Q_{\mathrm{rob}}$ 采用最终实验的同组联合竞争口径。</p>
+      </div>
+      <div data-review="parts" hidden>
+        @@energy@@
+        @@source@@
+        <p class="note">浅稳区的 TSM 与 TI/TCI 分别净增 @@semis@@ 和 @@ins@@ 个。编辑起点与稿件版本是两个重叠的分组维度，不能相加。</p>
+      </div>
+    </figure>
+    <div class="findings">
+      <p>单轮编辑相对化学替位提高 <strong>@@singleGain@@ pp</strong><span class="paired-p">（$p=@@singleP@@$）</span>，闭环编辑相对单轮编辑提高 <strong>@@loopGain@@ pp</strong><span class="paired-p">（$p=@@loopP@@$）</span>。</p>
+      <p>净增的 @@delta@@ 个严格命中中，@@shallow@@ 个来自浅稳区。按编辑起点统计，历史子代 $F_i$ 续编净增 @@dF_i@@ 个，按稿件版本统计，修订稿净增 @@dpatch@@ 个。</p>
+      <p>深稳命中从 @@singleDeep@@ 增至 @@loopDeep@@，高置信候选从 @@singleI@@ 增至 @@loopI@@。两项差异均未达到显著水平。</p>
+    </div>
+  </div>
+  <p class="callout">第 3 组母体在实验前已抽定用于配对比较，实验中该组的闭环编辑产率恰好最高。单轮与闭环的产率差不能直接外推至其余四组。</p>
   <details>
-    <summary>三次确认实验的预算密度</summary>
-    <p>密度表示同阶段闭环与单轮轨的派发数之比。第二阶段的闭环预算是单轮的两倍。只有第三阶段的池 3 同时具备四轨等预算记录。</p>
+    <summary>三次确认实验的评估密度与编辑来源</summary>
     @@stages@@
+    <p>评估密度为闭环编辑与单轮编辑的正式评估次数之比。第 3 组从母体重新编辑与新建晶胞的命中数分别变化 $@@dR@@$ 和 $@@dN@@$。在全部 5 组中，从第二个及以后子代继续编辑的命中数与正式评估次数之比为 @@side@@，新建晶胞为 @@N@@。</p>
   </details>
-  <h3 id="parts">热力学能区与编辑来源</h3>
-  <p>单轮至闭环的 @@delta@@ 个净增命中中，深稳区仅由 51 个增至 52 个。浅稳区半金属类和绝缘体类分别净增 @@semis@@ 和 @@ins@@ 个。合并两个能区后，绝缘体类总数不变，命中净增量全部来自半金属类。</p>
-  @@energy@@
-  <p>以程序的起点区分，原母体 $R$、历史子代 $F_i$ 和新建晶胞 $N$ 的命中变化分别为 $@@dR@@$、$@@dF_i@@$、$@@dN@@$。五池闭环轨中，从第二个及以后子代继续编辑的命中数与实派数之比为 $@@side@@$，新建晶胞为 $@@N@@$。模型自行选择起点，无法据此识别多支系续编的独立效应。</p>
-  @@source@@
-  <p class="note">前三行按编辑起点分组，后三行按程序版本分组，两个划分不可相加。单轮轨只保留最近选出的最佳子代，闭环轨按同一母体的派发顺序保留多个子代。池 3 的结果不外推至其余四池。</p>
 
-
-  <h2 id="cache">前缀复用与端到端吞吐率</h2>
-  <p>缓存读率按输入词元加权。早期单条文本请求有 @@oldcalls@@ 笔用量记录，读率为 $@@oldcache@@$。从 v2 起，共用指令置于消息序列开头，历史回复按原文追加。不同阶段同时改变了输入长度和调用模式，因此读率变化仅描述实际账单。</p>
-  <div class="duo">
-    <figure class="panel"><figcaption>输入词元的缓存读率</figcaption><img src="assets/cache.svg" alt="单条文本与各轮多消息请求的缓存读率"></figure>
-    <figure class="panel"><figcaption>池 3 每分钟派发数 <small>相对单轮轨</small></figcaption><img src="assets/speed.svg" alt="池 3 中闭环实测与双速回放相对单轮轨的端到端吞吐"></figure>
+  <h2 id="v31">静态诊断与编辑策略演进（v2–v5）</h2>
+  <p>早期实验检验静态诊断能否修复局部几何与组成风险，随后引入第二轮评估名额再分配、多分支编辑和跨轮反馈。不同阶段的母体与任务条件有所变化。</p>
+  <div class="split-tables">
+    <figure class="panel">
+      <figcaption>静态诊断工具的局部风险修复 <small>v3.1</small></figcaption>
+      @@repair@@
+      <p class="note">两类局部风险的修复率均有提高。最终产率差异经 Holm 校正后未达到显著水平，最小 $p=@@minp@@$。</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>各版本策略演进对比 <small>v3.1 → v4 → v5</small></figcaption>
+      @@evolution@@
+      <p class="note">前三种策略使用同一组新母体，各评估 96 次。跨阶段结果用于说明方法演进，不能直接归因于版本变化。</p>
+    </figure>
   </div>
-  <p>终轮两轨合计 @@calls@@ 次请求，缓存读率为 $@@cache@@$，语法失败或截断共 @@trunc@@ 次。闭环轨跨波和波内复审的历史前缀复用率分别为 $@@cross@@$ 和 $@@review@@$。每千个正式评估席的模型费用，v3.1 为 @@v3price@@ 美元，v5 闭环轨为 @@price@@ 美元。</p>
+  <details>
+    <summary>v2 配对、v3.1 固定实验与 Holm 校正、v4 评估名额分配</summary>
+    <p>v2 的两种策略在同一批 @@v2roots@@ 个母体上各评估 @@v2n@@ 次，自审与仪器辅助分别命中 @@v2r@@ 和 @@v2t@@ 个填充相容候选，差值为 $@@v2diff@@\,\mathrm{pp}$，$95\%\,\mathrm{CI}\,@@v2ci@@\,\mathrm{pp}$，$p=@@v2p@@$。</p>
+    <p>v3.1 固定与动态实验合计评估 @@n3@@ 次，严格命中 @@t3@@ 个（@@v3rate@@）。按暴露风险的首稿位置计算修复率，自审与仪器辅助在尺寸失配上分别为 @@repairSize@@，在 MP 已知配比上为 @@repairMP@@。</p>
+    @@fixed@@
+    <p>在通用和绝缘体类定向任务中，分别将仪器辅助策略与单轮编辑、自审策略配对，对 @@holm@@ 项预设检验统一校正。</p>
+    @@holmTable@@
+    <p>v4 的新母体实验中，仪器辅助策略有 @@v4patch@@ 个修订稿进入静态筛选，@@v4sent@@ 个获得正式评估名额。</p>
+    @@v4table@@
+    <p>另一次实验固定候选集，在 @@n4@@ 次评估中重新分配 @@swaps@@ 个名额，补测 @@calcs@@ 个结构，严格命中率变化为 $@@inc@@\,\mathrm{pp}$，去重后净增 @@incT@@ 个命中。</p>
+  </details>
 
-  <h2 id="gears">双速复审的离线反事实回放</h2>
-  <p>v6 固定每波实际进入的母体与首稿，只改变复审触发条件和分席结果。五池每个方案重排 1,000 席。默认策略 C 有 @@adaptiveMissing@@ 席缺测，严格命中率点估计为 $@@adaptiveRate@@$。仅第二波复审的 <code>wave_w2</code> 有 @@w2missing@@ 席缺测，点估计为 $@@w2rate@@$，比原闭环轨低 $@@gap@@\,\mathrm{pp}$。</p>
+  <h2 id="cache">输入缓存、双速复审与计算开销</h2>
+  <p>共用指令前置并保留历史回复后，输入缓存命中率从 @@oldcache@@ 升至 @@cache@@，闭环编辑的跨轮前缀复用率为 <strong>@@cross@@</strong>。各阶段的输入长度与调用方式也发生了变化。</p>
+  <div class="comparison-visuals">
+    <figure class="panel">
+      <figcaption>输入缓存命中率</figcaption>
+      <img src="assets/cache.svg" alt="单条文本请求与多轮消息请求的输入缓存命中率">
+    </figure>
+    <figure class="panel">
+      <figcaption>第 3 组的端到端吞吐率 <small>相对单轮编辑</small></figcaption>
+      <img src="assets/speed.svg" alt="第 3 组中闭环编辑实测与复审回放相对单轮编辑的端到端吞吐率">
+    </figure>
+  </div>
+  <p id="gears">自适应复审回放固定历史母体和首稿，仅改变复审决策与评估名额的分配。每轮均在复审全部完成后统一分配名额，因此减少复审批次未必等比例缩短总耗时。</p>
   <div class="panel comparison" id="replay">
     <div class="controls">
-      <label>范围<select id="scope"><option value="final">五池合计</option><option value="pool3">池 3</option></select></label>
+      <label>范围<select id="scope"><option value="final">5 组合计</option><option value="pool3">第 3 组</option></select></label>
       <label>终点<select id="endpoint"><option>T</option><option value="deep">深稳 T</option><option>I</option><option value="Qrob">竞争相稳健</option><option value="TI_fill">填充相容</option><option>K</option></select></label>
-      <label>估计口径<select id="estimate"><option value="point_pct">全部席位点估计</option><option value="observed_pct">仅实测席</option><option value="discount">缺测贡献减半</option></select></label>
+      <label>估计口径<select id="estimate"><option value="point_pct">全部评估的点估计</option><option value="observed_pct">仅实测记录</option><option value="discount">缺测贡献减半</option></select></label>
     </div>
     <div class="scroll" tabindex="0">
-      <table id="sim"><thead><tr><th>复审策略</th><th>复审批次</th><th>首波秒数</th><th>F/min</th><th>美元/千 F</th><th>美元/千 T</th><th>读率</th><th>缺测率</th><th id="metric">T/F</th><th>计数界限</th></tr></thead><tbody></tbody></table>
+      <table id="sim"><thead><tr><th>复审策略</th><th>复审批次</th><th>首轮耗时（秒）</th><th>F/min</th><th>美元/千 F</th><th>美元/千 T</th><th>缓存命中率</th><th>缺测率</th><th id="metric">T/F</th><th>计数界限</th></tr></thead><tbody></tbody></table>
     </div>
-    <p class="note">橙色行 <code>wave_w2</code> 代表仅在第二波复审的集中调度方案，蓝灰色行 <code>deep_react</code> 为 v5 终轮实测基线。策略 <code>C</code> 是 <code>v6_fusion</code> 的默认自适应策略。</p>
-    <p class="note">回放只复用同一候选或初始几何完全相同且标签一致的记录。缺测席按同池、同层、同静态分组的实测首稿频率估算。组内无记录时依次改用同池同静态分组和全池的实测首稿。计数界限对应缺测席全部失败与全部命中两种极端情形，不能解释为置信区间。</p>
-  </div>
-  <div class="duo">
-    <article>
-      <h3>波内同步对时长的影响</h3>
-      <p>一波中所有复审结束后才能统一分席。并行请求的服务时长相互重叠，减少一项复审未必缩短整波耗时。只在第二波复审时，五池首波的累计时长预计缩短 $@@allsave@@$，池 3 首波节省 $@@pairsave@@$。</p>
-      <p>在原终轮未产生命中的 A 层母体中，复审批次从 @@historicalNoHitReviews@@ 次降至 @@replayNoHitReviews@@ 次。该分组依据封存后的结果，仅用于解释耗时。</p>
-      <p>该策略在五池的吞吐估计为每分钟 @@w2speed@@ 个正式席，池 3 仅为同机单轮轨的 $@@speed@@$ 倍，低于预设的 $0.75$ 倍目标。</p>
-    </article>
-    <article>
-      <h3>费用估算的适用条件</h3>
-      <p>保留原首稿费用，扣除省去的复审并补计新增复审，策略 C 和仅第二波复审分别约为 @@adaptiveUnit@@ 和 @@mainunit@@ 美元/千 $F$。表中回放读率另按压缩反馈估算，压缩后的 C 约为 @@adaptiveCompact@@ 美元/千 $F$。</p>
-      <p>若再省去无需复审时的解释文本，按输出词元差额折算，第二波复审方案理论上约为 @@nowhy@@ 美元/千 $F$。原始记录无法给出删减文本后模型实际生成的程序。</p>
-    </article>
+    <p class="note">自适应策略 C 与仅第二轮复审分别有 @@adaptiveMissing@@ 和 @@w2missing@@ 次评估缺少实测结果，严格命中率点估计为 @@adaptiveRate@@ 和 @@w2rate@@。计数下界和上界分别假定缺测记录全部失败和全部命中。回放费用为估算值。</p>
   </div>
   <details>
-    <summary>八种策略的复审条件</summary>
-    <p>在常规胞预测非平庸的合规首稿中，分别统计静态分解能不高于 $+25$ 和 $+5\,\mathrm{meV/atom}$ 的数量 $H$ 与 $H_5$。定义充分条件 $H\ge2$ 或 $H_5\ge1$。记母体骨架已用席数为 $u$。</p>
-    <p>A 在未满足充分条件或 $u\ge3$ 时复审。B 在首波只检查充分条件，后续跳过复审还要求 $u<3$，且上一波至少一个子代和首个历史子代均有效、保存胞非平庸、弛豫分解能不高于 $-20\,\mathrm{meV/atom}$。C 在 $H=0$ 或 $u\ge4$ 时复审。</p>
-    <p><code>fast_only</code> 始终保留首稿。<code>wave_w2</code>、<code>wave_w3</code>、<code>wave_w23</code> 只在名称指定的波次复审。原 v5 策略 <code>deep_react</code> 在十个首稿都合规且 $H_5\ge2$ 时跳过复审，实测复审 @@count@@ 批，跳过 @@skips@@ 批。</p>
+    <summary>八种复审策略、缺测插补与费用估算</summary>
+    <p>对惯用胞判为非平庸的合规首稿，分别以 $+25$ 和 $+5\,\mathrm{meV/atom}$ 为静态分解能上限，记通过数量为 $H$ 和 $H_5$。充分条件为 $H\ge2$ 或 $H_5\ge1$。$u$ 表示该母体骨架已用的评估名额数。</p>
+    <p>A 在未满足充分条件或 $u\ge3$ 时复审。B 在首轮只检查充分条件，后续跳过复审还要求 $u<3$，且上一轮至少一个子代和首个历史子代均有效、保存胞非平庸、弛豫分解能不高于 $-20\,\mathrm{meV/atom}$。C 在 $H=0$ 或 $u\ge4$ 时复审。</p>
+    <p>仅用首稿的策略不进行复审。固定轮次的三种策略分别仅在第二轮、仅在第三轮或在第二和第三轮复审。原闭环编辑策略在十个首稿都合规且 $H_5\ge2$ 时跳过复审，实测复审 @@count@@ 批，跳过 @@skips@@ 批。</p>
+    <p>回放只复用同一候选或初始几何完全相同且标签一致的记录。缺测结果按同一母体组、同一层且静态分组相同的实测首稿命中率估算。若无记录，先放宽到同一母体组中静态分组相同的首稿，再放宽到整个母体组。</p>
+    <p>仅第二轮复审时，严格命中率比闭环编辑实测值低 $@@gap@@\,\mathrm{pp}$。在全部 5 组和第 3 组中，首轮耗时分别减少 @@allsave@@ 和 @@pairsave@@。5 组合计每分钟提交 @@w2speed@@ 次评估，第 3 组的吞吐率为单轮编辑的 @@speed@@ 倍。</p>
+    <p>保留首稿费用并调整复审次数后，策略 C 与仅第二轮复审的费用分别为每千次评估 @@adaptiveUnit@@ 和 @@mainunit@@ 美元。压缩反馈后，策略 C 每千次评估约需 @@adaptiveCompact@@ 美元。省略解释文本后，仅第二轮复审每千次评估约需 @@nowhy@@ 美元。以上均为估算值。</p>
   </details>
-
-  <h2 id="budget">模型费用与计算资源</h2>
-  <p>从 v2 到 v5，模型请求的实付金额合计 <strong>@@usd@@ 美元</strong>。计入无模型对照后，各阶段共消耗约 @@cu@@ 个计算单元（CU）。其中，终轮两条模型轨合计实付 @@bill@@ 美元，消耗约 @@finalcu@@ CU。双速回放没有新增模型请求或弛豫，估算费用未计入实付总额。</p>
+  <p id="budget">v2 至 v5 模型费用实付合计 <strong>@@usd@@ 美元</strong>，含无模型对照共约 @@cu@@ 个计算单元（CU）。最终实验中两种使用模型的策略合计实付 @@bill@@ 美元，消耗约 @@finalcu@@ CU，5 组的汇总结果已包含第 3 组。</p>
   @@armcost@@
-  <p class="note">按实际派发数及去重命中数分别计算单价。五池合计已含池 3，三行不能直接相加。单轮轨仅在池 3 运行。</p>
   <details id="ledger">
-    <summary>各阶段实付金额与估计计算单元</summary>
+    <summary>@@ledgerCount@@ 个阶段的实付账单与计算单元估算</summary>
     @@ledger@@
-    <p>计入探针、中断和有记录的启动失败。v4 两次实验共用的首段主机只计一次。未决费用上限 @@hold@@ 美元单列。计算单元按各会话可见费率及占用时长估算，受共享账户影响。早期单条文本请求尚未完整结算，按已知用量折算约 @@oldcost@@ 美元，不并入合计。</p>
+    <p>按记录计入探针、中断和启动失败，共用主机时段只计一次。未决费用上限 @@hold@@ 美元。早期单条文本的 @@oldcalls@@ 笔记录折算约 @@oldcost@@ 美元，未并入总额。</p>
+    <p>最终实验中两种策略共请求 @@calls@@ 次，语法失败或截断 @@trunc@@ 次。闭环编辑的轮内前缀复用率为 @@review@@，每千次正式评估的模型费用由 v3.1 的 @@v3price@@ 美元变为 @@price@@ 美元。</p>
   </details>
   <details id="offcost">
     <summary>无模型对照的计算记录</summary>
-    <p>模型请求为零，API 费用为零。两次独立 CPU 会话共占用 @@offtime@@ 分钟，估计 @@offcu@@ CU。历史复用要求计算类别、晶格、元素次序与分数坐标均相同，同轮复用仅统计本次对照内已计算的几何。</p>
+    <p>两次 CPU 会话共 @@offtime@@ 分钟，估计 @@offcu@@ CU，模型请求与费用均为零。仅当计算类别、晶格、元素次序及分数坐标完全相同时复用历史记录。</p>
     @@offcost@@
-    <p>补位指预设替位方案用尽后在同一母体上追加整轨替位。秒数按各波累加，池 3 化学替位轨第三波只计续跑段，不含前置生成、环境准备和盲评时间。</p>
+    <p>第 3 组的化学替位策略在第三轮只计入恢复运行后的耗时，未计入前置生成、环境准备和盲评。</p>
   </details>
-</section>
-
-<section id="summary" hidden>
-  <h1>局限与展望</h1>
-  <p class="lead">在相同母体和正式评估预算下，闭环编辑提高了代理判据下的候选产率。现有证据仍不足以确定这些结构在真实材料中的相稳定性和拓扑性质，也无法给出多池条件下闭环相对单轮编辑的平均增益。</p>
-
-  <h2>能量与拓扑分类的不确定性</h2>
-  <p>五池有 @@shallowCount@@ 个命中距参考凸包不足 $25\,\mathrm{meV/atom}$。在这个能量尺度上，若通用机器学习势与参考相图之间存在系统性的形成能偏差，候选与竞争相的能量排序就可能改变。本实验没有独立测量该偏差的方向或大小。</p>
-  <div class="duo">
-    <article class="panel">
-      <h3>磁序与晶格动力学</h3>
-      <p>CHGNet 给出的低磁矩和较小残余力只描述当前弛豫构型。研究没有穷举铁磁与反铁磁等竞争磁序，也未计算声子谱。能量低于参考凸包的结构，仍可能沿某个虚频振动模式发生畸变。</p>
-    </article>
-    <article class="panel">
-      <h3>能带与拓扑不变量</h3>
-      <p>XBERT 根据结构预测对称性相关的拓扑类别，无法逐一解析偶然能带闭合、强关联效应和自旋轨道耦合（SOC）引起的能带重排。$G_{\mathrm{eval}}$ 只衡量参考带隙标签的统计排序，不能定位能带反转或给出拓扑不变量。</p>
-    </article>
-  </div>
-  <h2>配对推断与外推范围</h2>
-  <p>五池 240 个母体的配对比较显示，闭环相对化学替位每千预算席多得到 291 个严格命中，@@ruleEffect@@。同一波的候选竞争有限席位，单一母体获得评估席可能改变其他母体的结果，因而限制了按母体独立翻转符号所要求的可交换性。</p>
-  <div class="rule-block">
-    $$p_{\min}=\frac{2}{2^5}=@@offpoolp@@$$
-    <p>以整池作为独立翻转单位，五个池只提供 32 种符号组合。即使差值全为正，最小双侧概率仍高于 $0.05$。扩大独立母体池的数量，有助于估计结果在不同起点下的变异。</p>
-  </div>
-  <p>池 3 每轨 200 席，闭环相对单轮多出 @@delta@@ 个严格命中，@@loopEffect@@。净增量主要来自浅稳区的半金属类，深稳候选仅增加一个。该池是闭环轨产率最高的一池，另外四池没有对应的单轮结果。</p>
-  <p>双速回放固定历史母体、首稿与已知修订。改变复审策略后，模型原本可能提出不同的修订，后续母体支系和竞争相集合也可能改变。缺测插补不能恢复这些路径，回放仅为后续实验选择可检验的调度方案。</p>
-
-  <h2>独立复核与跨尺度搜索</h2>
-  <p>后续验证应把算法的可重复性、材料稳定性和电子拓扑性质分开考察。每一步保留初始结构、淘汰理由和结构家族归属，以便判断结论在哪一层发生变化。</p>
-  <ol class="roadmap">
-    <li><h3>多池等密度复现</h3><p>在独立的母体样本中预先固定分层、每个母体的预算与分席规则，对单轮和闭环开展配对比较。将深稳命中列为主要复核终点，分别报告半金属和绝缘体类产率及整池区间。</p></li>
-    <li><h3>结构、磁序与声子筛查</h3><p>从新骨架代表 $K=@@newFrameworks@@$ 和单轨稳健候选 $Q_{\mathrm{rob}}=@@ownQ@@$ 的并集中按家族去重，覆盖不同凸包深度。用 PBE 重新弛豫，枚举磁构型，复查近简并竞争相和声子虚频，对敏感结构进一步用 HSE06 复核几何与能量。</p></li>
-    <li><h3>电子结构与拓扑认证</h3><p>对通过筛查的结构计算含 SOC 的能带，检查直接带隙、间接带隙和节点。对存在可分离占据带子空间的体系，追踪 Wannier 电荷中心与 Wilson 环（Wilson loop）谱，验证相应的拓扑不变量。</p></li>
-  </ol>
-  <p>在跨尺度搜索中，CrystalScout 可用于规划化学空间和选择母体，CrystalEditor 负责在给定母体附近编辑等价位点与晶格。后续可固定总预算，分别改变母体选择和局部编辑策略，检验两者对新骨架覆盖率与独立验证通过率的贡献。</p>
-
-  <h2 id="reproduce">离线构建与复核</h2>
-  <p>在项目顶层目录执行以下命令。前两项仅依赖 Python 标准库，第三项需要本地 Playwright 与 Chromium。核验使用公开表和保存的结构，不发送模型请求。</p>
-  <pre><code>bash generate.sh --build-report
+  <details id="reproduce">
+    <summary>离线构建与费用记录</summary>
+    <p>在仓库根目录执行以下命令。构建与离线核验仅依赖 Python 标准库，浏览器测试另需 Playwright 与 Chromium。</p>
+    <pre><code>bash generate.sh --build-report
 bash generate.sh --verify
 bash generate.sh --test-report</code></pre>
-  <details>
-    <summary>数据来源与复现范围</summary>
-    <p>公开输入包括两组 v5 结果表、三张 v6 回放表、<code>data/baseline.json</code> 与 <code>data/crystals.js</code>。完整历史结构、逐请求回执和内部会话记录未随仓分发。以下为纳入费用核算的实验。</p>
+    <p>公开输入包括两组 v5 结果表、三张 v6 回放表、<code>data/baseline.json</code> 和 <code>data/crystals.js</code>。完整历史结构、每次请求的回执和内部会话记录未随仓分发。</p>
+    <p>以下为纳入费用核算的实验记录。</p>
     <ul id="sources"></ul>
   </details>
 </section>
 </main>
-<footer>CrystalEditor　/　微观晶体编辑与闭环演化　·　离线研究报告</footer>
+<footer>
+  <div><span>CrystalEditor · Offline Research Report</span><a href="#overview">回到结果</a></div>
+</footer>
 </body>
 </html>

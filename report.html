@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; connect-src 'none'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CrystalEditor · 大语言模型闭环晶体编辑</title>
+<link rel="stylesheet" href="assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="assets/editor.css">
+<script defer src="assets/vendor/katex/katex.min.js"></script>
+<script defer src="data/editor.js"></script>
+<script defer src="data/crystals.js"></script>
+<script defer src="assets/editor.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="bar">
+    <a class="wordmark" href="#overview">
+      <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
+        <path d="M20 2 36 11 36 29 20 38 4 29 4 11ZM4 11l16 9 16-9M20 20v18M20 2v18L4 29m16-9 16 9"/>
+      </svg>
+      CrystalEditor
+    </a>
+    <button id="toggle" aria-expanded="false" aria-controls="nav">目录</button>
+    <nav id="nav" aria-label="报告栏目">
+      <button data-view="overview">结果与指标</button>
+      <button data-view="method">系统架构</button>
+      <button data-view="physics">理化特征</button>
+      <button data-view="experiments">实验对比</button>
+    </nav>
+  </div>
+</header>
+<main>
+<section id="overview">
+  <div class="hero">
+    <div class="hero-head">
+      <h1>CrystalEditor</h1>
+      <p class="hero-sub">物理反馈驱动的大语言模型拓扑晶体设计</p>
+    </div>
+    <div class="intro">
+      <p class="abstract-text">
+        拓扑晶体的逆向设计需要在庞大的化学组成与晶体结构空间中，同时满足热力学稳定性和非平庸电子拓扑等约束。如何利用已有晶体的物理信息指导新结构的生成，是实现高效材料发现的关键问题。
+      </p>
+
+      <p class="abstract-text">
+        我们提出 CrystalEditor，一种基于大语言模型与物理反馈的晶体设计智能体。该方法将晶体结构的修改表示为可执行的离散编辑程序，使大语言模型能够通过元素替位、晶格变形与有序扩胞等操作生成候选结构，并根据结构弛豫与性质预测结果迭代修订设计方案。
+      </p>
+
+      <p class="abstract-text">
+        在涵盖 240 个母体晶体的对照实验中，CrystalEditor 在 1,000 次正式评估预算下获得 <strong>555</strong> 个严格拓扑 S.U.N. 候选（<strong>55.5%</strong>），较基于化学规则的替位方法提高 <strong>29.10 个百分点</strong>。在单轮与多轮编辑的配对实验中，多轮闭环编辑增加了拓扑候选的产出，但增益主要集中在接近热力学稳定性阈值的结构。
+      </p>
+      <div class="links">
+        <a href="#definitions">指标定义 →</a>
+        <a href="#benchmark">基准对照 →</a>
+        <a href="#viewer">晶胞检视 →</a>
+      </div>
+    </div>
+    <figure class="breakdown">
+      <figcaption>严格拓扑 S.U.N. <small>55.5%</small></figcaption>
+      <div class="breakdown-total"><strong>555</strong><span>/ 1,000</span></div>
+      <div class="hit-mix">严格命中构成：TI/TCI 104 · TSM 451</div>
+      <div class="breakdown-bottom">
+        <div class="class-label">全部 1,000 个评估结构的保存胞分类</div>
+        <div class="composition" aria-hidden="true">
+          <i style="flex:156"></i><i style="flex:633"></i><i style="flex:211"></i>
+        </div>
+        <div class="class-rows">
+          <div><span>TI/TCI</span><span><b>156</b>（15.6%）</span><small>严格命中 104</small></div>
+          <div><span>TSM</span><span><b>633</b>（63.3%）</span><small>严格命中 451</small></div>
+          <div><span>Trivial（平庸）</span><span><b>211</b>（21.1%）</span><small>严格命中 0</small></div>
+        </div>
+      </div>
+    </figure>
+  </div>
+
+  <div class="kpi-grid" role="group" aria-label="闭环编辑在全部母体上的核心指标">
+    <article>
+      <h3>有效交付结构 <span class="math" data-tex="E" role="math"></span></h3>
+      <div><b>980</b> / 1,000</div>
+      <p>通过交付检查，覆盖 978 种约化化学式。其中 718 个结构满足 <span class="math" data-tex="E_{&#92;mathrm d}&lt;0" role="math"></span>。</p>
+    </article>
+    <article class="kpi-core">
+      <h3>严格拓扑 S.U.N. <span class="math" data-tex="T" role="math"></span> <small>核心指标</small></h3>
+      <div><b>555</b>（55.5%）</div>
+      <p>通过质量、去重与新颖性检查，保存胞判为 TI/TCI 104 个、TSM 451 个，共 555 种约化化学式。</p>
+    </article>
+    <article>
+      <h3>深稳拓扑候选 <span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span></h3>
+      <div><b>234</b>（23.4%）</div>
+      <p>严格命中中，<span class="math" data-tex="E_{&#92;mathrm d}&#92;le-25&#92;,&#92;mathrm{meV/atom}" role="math"></span> 的候选占 42.2%。浅稳候选共 321 个。</p>
+    </article>
+    <article>
+      <h3>高置信候选 <span class="math" data-tex="I" role="math"></span></h3>
+      <div><b>213</b>（21.3%）</div>
+      <p>深稳且通过受力与双胞非平庸检查，其中 28 个在原胞与惯用胞下均判为 TI/TCI。</p>
+    </article>
+    <article>
+      <h3>填充相容绝缘体候选 <span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></h3>
+      <div><b>103</b></div>
+      <p>104 个严格 TI/TCI 命中中，103 个满足原胞电子填充条件。</p>
+    </article>
+    <article>
+      <h3>低磁矩严格拓扑 <span class="math" data-tex="T_{&#92;mathrm{low}&#92;text{-}&#92;mu}" role="math"></span></h3>
+      <div><b>540</b></div>
+      <p>末态最大绝对位点磁矩满足 <span class="math" data-tex="|&#92;mu|_{&#92;max}&lt;0.10&#92;,&#92;mu_{&#92;mathrm B}" role="math"></span>，占严格命中的 97.3%。</p>
+    </article>
+  </div>
+
+  <aside class="evaluation-protocol"
+         id="evaluation-protocol"
+         aria-labelledby="protocol-title">
+    <div class="protocol-heading" id="protocol-title">
+      评估协议
+      <span lang="en">Evaluation Protocol</span>
+    </div>
+    <p>
+      使用 CHGNet 0.4.2 进行结构弛豫与能量预测，以固定的 Materials Project（MP）相图为热力学参考，并使用 XBERT 对晶体进行 TI/TCI、TSM 和 Trivial 三分类。候选名单冻结后，使用 5,000 条参考记录核验组成与结构新颖性。
+    </p>
+    <p>
+      S.U.N. 分别表示稳定性（Stability）、唯一性（Uniqueness）与新颖性（Novelty）。严格拓扑 S.U.N. 进一步要求候选通过终态质量检查，且保存胞的拓扑预测为非平庸。
+    </p>
+    <p>
+      核心命中率以正式评估预算为分母，未通过交付检查的评估仍计入预算。
+    </p>
+    <p class="protocol-note">
+      本报告中的稳定性与拓扑分类均基于代理模型预测，候选数量用于衡量给定评估基准下的搜索表现。
+    </p>
+  </aside>
+
+  <h2 id="benchmark">基准对照与热力学分布</h2>
+  <p>三种策略使用相同的母体、评估名额分配规则和骨架配额，评估预算均为 1,000 次。曲线显示随预算消耗累积的命中数，右表统计闭环编辑中所有提交正式评估的结构。</p>
+  <div class="result-pair">
+    <figure class="panel curves">
+      <figcaption>5 个母体组的累计命中曲线 <small>每种策略预算 1,000 次</small></figcaption>
+      <div class="curve-switch" role="group" aria-label="累计指标">
+        <button data-metric="T"><span class="math" data-tex="T" role="math"></span> · 严格拓扑</button>
+        <button data-metric="deep_T"><span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span> · 深稳</button>
+        <button data-metric="I"><span class="math" data-tex="I" role="math"></span> · 高置信</button>
+      </div>
+      <svg id="cumulative" role="img" aria-label="三种策略的累计命中数"></svg>
+      <div class="curve-legend" aria-live="polite">
+        <div data-arm="v5_react">闭环编辑<b></b></div>
+        <div data-arm="no_llm_rule">化学替位<b></b></div>
+        <div data-arm="no_llm_open">开放启发式<b></b></div>
+      </div>
+      <p class="note">从第 1 组到第 5 组依次累计，每组预算 200 次。未使用的评估名额计入预算，命中数不变。</p>
+    </figure>
+    <div class="panel stats">
+      <table id="deliveryStats">
+        <caption>交付、多样性与拓扑产出</caption>
+        <tbody>
+          <tr><th scope="row">正式评估 / 预算</th><td>1,000 / 1,000</td></tr>
+          <tr><th scope="row">有效交付结构</th><td>980 / 1,000</td></tr>
+          <tr><th scope="row">约化化学式种数</th><td>997 <small>有效交付中 978</small></td></tr>
+          <tr><th scope="row"><span class="math" data-tex="E_{&#92;mathrm d}&lt;0" role="math"></span> 结构数</th><td>734 / 1,000 <small>有效交付中 718</small></td></tr>
+          <tr><th scope="row">严格拓扑 S.U.N. <span class="math" data-tex="T" role="math"></span></th><td>555 / 1,000（55.5%）</td></tr>
+        </tbody>
+      </table>
+      <table id="energyStats">
+        <caption>有符号分解能 <span class="math" data-tex="E_{&#92;mathrm d}" role="math"></span> 统计 <small>meV/atom</small></caption>
+        <tbody>
+          <tr><th scope="row"><span class="math" data-tex="E_{&#92;mathrm d}&#92;le -25" role="math"></span></th><td>330 / 1,000</td><th scope="row">均值</th><td>-22.50</td></tr>
+          <tr><th scope="row"><span class="math" data-tex="E_{&#92;mathrm d}&lt;0" role="math"></span></th><td>734 / 1,000</td><th scope="row">中位数</th><td>-12.76</td></tr>
+          <tr><th scope="row"><span class="math" data-tex="E_{&#92;mathrm d}&lt;+30" role="math"></span></th><td>1,000 / 1,000</td><th scope="row">总体标准差</th><td>36.40</td></tr>
+          <tr><th scope="row">最小值</th><td>-430.51</td><th scope="row">最大值</th><td>+21.67</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <figure class="benchmark">
+    <figcaption>5 个母体组的等预算对照 <small>模型费用按每千次正式评估折算</small></figcaption>
+    <div class="scroll" tabindex="0"><table id="coreTable"><thead><tr><th>策略</th><th>正式评估 / 预算</th><th>有效交付 <span class="math" data-tex="E" role="math"></span></th><th>严格拓扑 <span class="math" data-tex="T" role="math"></span><br>（预算产率）</th><th>深稳 <span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span></th><th>高置信 <span class="math" data-tex="I" role="math"></span></th><th>填充相容 <span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></th><th>模型费用<br>（美元/千次评估）</th></tr></thead><tbody><tr class="baseline"><td><span>开放启发式</span></td><td>1,000 / 1,000</td><td>985</td><td>183（18.3%）</td><td>107</td><td>96</td><td>18</td><td>0.00</td></tr><tr class="baseline"><td><span>化学替位</span></td><td>977 / 1,000</td><td>959</td><td>264（26.4%）</td><td>138</td><td>117</td><td>55</td><td>0.00</td></tr><tr class="current"><td><span>闭环编辑</span></td><td>1,000 / 1,000</td><td>980</td><td>555（55.5%）</td><td>234</td><td>213</td><td>103</td><td>14.98</td></tr></tbody></table></div>
+    <p class="note">闭环编辑相对化学替位提高 <span class="math" data-tex="29.10&#92;,&#92;mathrm{pp}" role="math"></span><span class="interval">（<span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[+22.50, +35.70]&#92;,&#92;mathrm{pp}" role="math"></span></span>，母体配对 <span class="math" data-tex="p=2.72 &#92;times 10^{-15}" role="math"></span>，按组翻转 <span class="math" data-tex="p=0.0625" role="math"></span>）。仅在<a href="#paired">第 3 组母体</a>中增设单轮编辑对照，单轮与闭环分别命中 <span class="math" data-tex="101/200" role="math"></span>（50.5%）和 <span class="math" data-tex="136/200" role="math"></span>（68.0%）。</p>
+  </figure>
+
+  <h2 id="definitions">统一评估指标与物理判据</h2>
+  <p>S.U.N. 表示稳定性、唯一性和新颖性。以 <span class="math" data-tex="s,p,c" role="math"></span> 分别表示保存胞、原胞和惯用胞，<span class="math" data-tex="c_v" role="math"></span> 表示晶胞表示 <span class="math" data-tex="v" role="math"></span> 的预测类别，非平庸类别集合为 <span class="math" data-tex="&#92;mathcal N=&#92;{&#92;mathrm{TI/TCI},&#92;mathrm{TSM}&#92;}" role="math"></span>。</p>
+  <p class="note">花体字母表示结构集合，对应大写字母表示计数。<span class="math" data-tex="E_{&#92;mathrm d}" role="math"></span> 为相对固定 MP 凸包的有符号分解能，单位为 <span class="math" data-tex="&#92;mathrm{meV/atom}" role="math"></span>。<span class="math" data-tex="&#92;mathbf 1" role="math"></span> 为示性函数。</p>
+  <div class="defs">
+    <article>
+      <h3><span>有效交付与热力学稳定</span>（<span class="math" data-tex="E,&#92; E_{&#92;mathrm d}&lt;0" role="math"></span>）</h3>
+      <p><span class="math" data-tex="B" role="math"></span> 为评估预算，<span class="math" data-tex="F" role="math"></span> 为正式评估次数，<span class="math" data-tex="&#92;mathcal D" role="math"></span> 为正式评估记录集合。<span class="math" data-tex="A_j=1" role="math"></span> 表示通过几何、去重与骨架配额检查。未使用的评估名额只计入预算。</p>
+      <div class="equation math" data-tex="B=F+n_{&#92;mathrm{empty}},&#92;quad &#92;mathcal E=&#92;{j&#92;in&#92;mathcal D:A_j=1&#92;},&#92;quad E=|&#92;mathcal E|" role="math"></div>
+    </article>
+    <article class="def-core">
+      <h3>严格拓扑 S.U.N.（<span class="math" data-tex="T" role="math"></span>）</h3>
+      <p><span class="math" data-tex="V_j=1" role="math"></span> 表示终态有效且通过质量检查，<span class="math" data-tex="N_j=1" role="math"></span> 表示相对参考库的组成与结构均新颖。主产率按 <span class="math" data-tex="T/B" role="math"></span> 计算，以正式评估次数为分母时，产率为 <span class="math" data-tex="T/F" role="math"></span>。</p>
+      <div class="equation math" data-tex="&#92;mathcal T=&#92;{j&#92;in&#92;mathcal E:V_jN_j=1,E_{&#92;mathrm d,j}&lt;0,c_{s,j}&#92;in&#92;mathcal N&#92;},&#92;quad T=|&#92;mathcal T|" role="math"></div>
+    </article>
+    <article>
+      <h3>深稳拓扑候选（<span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span>）</h3>
+      <p>严格命中中，相对 MP 参考凸包的预测能量至少低 <span class="math" data-tex="25&#92;,&#92;mathrm{meV/atom}" role="math"></span> 时归入深稳区。浅稳区满足 <span class="math" data-tex="-25&lt;E_{&#92;mathrm d}&lt;0" role="math"></span>。</p>
+      <div class="equation math" data-tex="&#92;mathcal T_{&#92;mathrm{deep}}=&#92;{j&#92;in&#92;mathcal T:E_{&#92;mathrm d,j}&#92;le-25&#92;},&#92;quad T_{&#92;mathrm{deep}}=|&#92;mathcal T_{&#92;mathrm{deep}}|" role="math"></div>
+    </article>
+    <article>
+      <h3>高置信候选（<span class="math" data-tex="I" role="math"></span>）</h3>
+      <p>深稳候选须通过最大原子力检查，原胞与惯用胞均判为非平庸，且惯用胞非平庸概率 <span class="math" data-tex="p_{c,j}" role="math"></span> 至少为 <span class="math" data-tex="0.80" role="math"></span>。力的单位为 <span class="math" data-tex="&#92;mathrm{eV/&#92;mathring A}" role="math"></span>。这里的 <span class="math" data-tex="&#92;mathcal I" role="math"></span> 表示满足上述高置信条件的结构集合。</p>
+      <div class="equation math" data-tex="I=&#92;bigl|&#92;{j&#92;in&#92;mathcal T_{&#92;mathrm{deep}}:f_{&#92;max,j}&#92;le0.05,&#92; c_{p,j},c_{c,j}&#92;in&#92;mathcal N,&#92; p_{c,j}&#92;ge0.80&#92;}&#92;bigr|" role="math"></div>
+    </article>
+    <article>
+      <h3>填充相容绝缘体候选（<span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span>）</h3>
+      <p>保存胞判为 TI/TCI 的严格命中中，<span class="math" data-tex="&#92;phi_j=1" role="math"></span> 表示原胞电子填充与空间群允许的绝缘态相容。详见<a href="#blind">电子填充与带隙评分</a>。</p>
+      <div class="equation math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}=&#92;bigl|&#92;{j&#92;in&#92;mathcal T:c_{s,j}=&#92;mathrm{TI/TCI},&#92; &#92;phi_j=1&#92;}&#92;bigr|" role="math"></div>
+    </article>
+    <article>
+      <h3>低磁矩严格拓扑（<span class="math" data-tex="T_{&#92;mathrm{low}&#92;text{-}&#92;mu}" role="math"></span>）</h3>
+      <p>按弛豫终态的最大绝对位点磁矩筛选严格命中。低磁矩与深稳分别统计。能量扰动后的附加检查见<a href="#depth">竞争相稳健性</a>。</p>
+      <div class="equation math" data-tex="T_{&#92;mathrm{low}&#92;text{-}&#92;mu}=&#92;bigl|&#92;{j&#92;in&#92;mathcal T:|&#92;mu|_{&#92;max,j}&lt;0.10&#92;,&#92;mu_{&#92;mathrm B}&#92;}&#92;bigr|" role="math"></div>
+    </article>
+  </div>
+  <p class="callout">全部指标基于冻结的代理评估记录。比较不同策略所用的带隙评分模型 <span class="math" data-tex="G_{&#92;mathrm{eval}}" role="math"></span> 在去污染独立验证集（257 条）上取得 <span class="math" data-tex="&#92;mathrm{AUROC}=0.9518" role="math"></span>。该分数用于候选排序，不能确定实际带隙或拓扑性质。</p>
+
+  <h2 id="viewer">候选结构检索与三维晶胞检视</h2>
+  <p>默认展示最终实验中闭环编辑的 1,000 条记录，切换实验可检索全部 1,496 条。选择一行即可比较母体、编辑初态与弛豫终态，并下载对应晶胞。</p>
+  <div class="viewer-filters" role="group" aria-label="候选结构筛选与导出">
+    <label>实验<select id="run">
+      <option value="v5_react">闭环编辑 · 最终实验（1,000）</option>
+      <option value="">全部记录（1,496）</option>
+      <option value="v4_clean">单轮编辑 · 最终实验（200）</option>
+      <option value="阶段 2">闭环编辑 · 阶段 2（200）</option>
+      <option value="v4 新面板">仪器辅助 · 新母体（96）</option>
+    </select></label>
+    <label>保存胞分类<select id="cls">
+      <option value="">所有类别</option>
+      <option value="TI_or_TCI">TI/TCI</option>
+      <option value="TSM">TSM</option>
+      <option value="trivial">Trivial（平庸）</option>
+    </select></label>
+    <label>命中集合<select id="flag">
+      <option value="">全部候选</option>
+      <option value="T">T · 严格拓扑</option>
+      <option value="deep">深稳拓扑</option>
+      <option value="I">I · 高置信</option>
+      <option value="TI_fill">填充相容</option>
+      <option value="Qrob">竞争相稳健</option>
+      <option value="K">K · 新骨架</option>
+      <option value="T_fresh">历史几何新颖</option>
+      <option value="patch">修订稿</option>
+      <option value="N">新建晶胞</option>
+      <option value="branch">旁支子代</option>
+    </select></label>
+    <label>排序<select id="sort">
+      <option value="">默认顺序</option>
+      <option value="ed">分解能升序</option>
+      <option value="fmax">最大力升序</option>
+      <option value="moment">磁矩升序</option>
+    </select></label>
+    <label>检索<input id="query" type="search" placeholder="化学式、编号、母体、母体组或空间群"></label>
+    <div class="viewer-actions">
+      <button id="reset">重置</button>
+      <button id="exportCsv" class="primary">导出 CSV</button>
+    </div>
+  </div>
+  <div class="scroll viewer-table" tabindex="0" aria-label="候选结构列表">
+    <table id="candidates" aria-labelledby="viewer">
+      <thead><tr>
+        <th>化学式</th><th>编号</th><th>母体</th><th>空间群</th><th>保存胞</th>
+        <th>分解能<small>meV/atom</small></th><th>最大力<small>eV/Å</small></th>
+        <th>磁矩<small><span class="math" data-tex="&#92;mu_{&#92;mathrm B}" role="math"></span></small></th><th>命中标记</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p id="empty" hidden>未找到匹配结构。请调整检索条件或重置筛选。</p>
+  <div class="viewer-pager">
+    <output id="found" aria-live="polite"></output>
+    <div>
+      <button id="prevPage">上一页</button><span id="pageNumber"></span><button id="nextPage">下一页</button>
+    </div>
+  </div>
+  <p class="note">表中物理量取自弛豫终态。最终实验的 <span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span> 按同组联合竞争计算，闭环编辑保留 69 个。CSV 导出全部筛选结果。</p>
+  <div id="inspector" class="panel">
+    <div class="bandhead">
+      <h3 id="formula"></h3>
+      <div class="viewer-actions">
+        <button id="downloadCif" class="primary">下载 CIF</button>
+        <button id="download">下载 JSON</button>
+      </div>
+    </div>
+    <p class="note" id="detail"></p><div class="facts" id="facts"></div>
+    <div class="controls" id="cells"><button data-cell="root">母体 R</button><button data-cell="raw">编辑初态</button><button data-cell="final">弛豫终态</button></div>
+    <div class="duo structure">
+      <div>
+        <canvas id="model" width="880" height="680" aria-label="晶胞三维投影，拖动旋转，方向键调整视角" tabindex="0"></canvas>
+        <div id="elements" class="chain"></div>
+        <div class="controls"><button id="home">复位视角</button><small>拖动或按方向键旋转，球径仅作示意</small></div>
+      </div>
+      <div>
+        <h4>晶格矢量 / Å</h4><div id="lattice"></div>
+        <h4>分数坐标</h4><div id="coords"></div>
+      </div>
+    </div>
+    <h4 id="lineage">同一母体的评估记录</h4>
+    <div class="chain" id="family"></div><p id="ancestry" class="note"></p>
+    <div id="trace"></div>
+  </div>
+</section>
+
+<section id="method" hidden>
+  <h1>系统架构</h1>
+  <p class="lead">CrystalEditor 由大语言模型直接编写晶体编辑程序，修改原子占位、分数坐标与晶格。静态诊断用于修订首稿，后续编辑以弛豫结果为依据。姐妹项目 CrystalScout 则由对称性算子生成候选，智能体负责规划与选优。</p>
+  <figure id="flow">
+    <figcaption>编辑程序生成、诊断修订与跨轮反馈 <small>每组 48 个母体，三轮分别评估 96 / 52 / 52 次</small></figcaption>
+    <picture>
+      <source media="(max-width: 800px)" srcset="assets/architecture-mobile.svg">
+      <img src="assets/architecture.svg" alt="大语言模型编写晶体编辑程序，经执行、诊断修订和静态筛选后，入选结构接受弛豫。后续编辑使用同一母体的反馈，名单冻结后独立盲评。">
+    </picture>
+  </figure>
+
+  <h2 id="modules">编辑程序与静态诊断</h2>
+  <p>每次提案包含父晶胞和有序操作序列。解释器执行操作并记录位点对应关系，模型根据诊断结果修改程序。</p>
+  <div class="duo modules">
+    <article class="panel">
+      <h3>模型协议与缓存</h3>
+      <a class="path" href="runtime/src/crystal_editor/llm/v5_protocol.py">模型对话协议源码</a>
+      <p>最终实验使用 gpt-6.3-astra，推理强度设为 low。各母体共用固定的指令前缀，分别保留对话历史，输出须符合预定的 JSON 格式。</p>
+      <p>历史回复原样保留，指令前缀的缓存有效期为 <span class="math" data-tex="30&#92;,&#92;mathrm{min}" role="math"></span>。请求费用按实际输入、缓存读写与输出量核算。</p>
+    </article>
+    <article class="panel">
+      <h3>编辑原语与静态诊断</h3>
+      <a class="path" href="runtime/src/crystal_editor/tools/editor_tools.py">静态诊断工具源码</a>
+      <p><code>sub / set / swap</code> 修改元素占位，<code>tile / vac / add</code> 执行扩胞、删位与加位，<code>shift / strain / shear</code> 调整坐标或晶格。每个母体每轮至多用一次 <span class="math" data-tex="N" role="math"></span> 新建完整晶胞。</p>
+      <p>四项静态诊断检查结构与化学约束，随后由 CHGNet 和 XBERT 评估未弛豫结构。两类检查均不计入正式评估预算。</p>
+    </article>
+  </div>
+  <dl class="instrument">
+    <div><dt>晶体结构分析</dt><dd>识别对称等价位点、局部配位与元素性质。</dd></div>
+    <div><dt>编辑程序试运行</dt><dd>试执行程序，检查位点来源、过短接触、对称等价位点的分裂和骨架变化。</dd></div>
+    <div><dt>物理先验检查</dt><dd>检查半径失配、形式电荷、磁性风险与原胞电子填充。</dd></div>
+    <div><dt>相图子系统分析</dt><dd>从 154,718 条 MP 参考相中提取相关化学子系统，求解元素守恒下的最低能竞争相组合。</dd></div>
+  </dl>
+
+  <h2 id="memory">首稿保护、谱系记忆与预算分配</h2>
+  <p>首稿须可执行，静态预测须有效，配比在 MP 中未见，且不得与既有提案或已提交评估的结构重复。若惯用胞预测为非平庸且满足下列静态条件，复审时保留该稿。</p>
+  <div class="rule-block">
+    <div class="equation math" data-tex="E_{&#92;mathrm d}^{&#92;mathrm{static}}&#92;le -20&#92;,&#92;mathrm{meV/atom},&#92;qquad |&#92;mu|_{&#92;max}&lt;0.10&#92;,&#92;mu_{&#92;mathrm B},&#92;qquad p_{&#92;mathrm{conv}}&#92;ge0.80" role="math"></div>
+    <p>256 个受保护首稿中，138 个获得正式评估名额。保护只限制改稿，评估名额仍按同组候选的统一排名分配。</p>
+  </div>
+  <div class="duo modules">
+    <article class="panel">
+      <h3>谱系记忆与配额</h3>
+      <a class="path" href="runtime/src/crystal_editor/memory/editor_select.py">候选筛选规则源码</a>
+      <p>母体记作 <span class="math" data-tex="R" role="math"></span>，提交正式评估的子代依次记作 <span class="math" data-tex="F_1,F_2,&#92;ldots" role="math"></span>。模型可从母体重新开始，也可继续编辑任一已有子代。对同一母体，初始几何相同的候选只提交一次。</p>
+      <p>约 <span class="math" data-tex="10&#92;%" role="math"></span> 的评估名额优先用于探索。每个母体每轮至多获得 4 个名额。同一策略在同一母体组内，对每种匿名骨架累计至多评估 5 次。</p>
+    </article>
+    <article class="panel">
+      <h3>轮内复审与批次调度</h3>
+      <a class="path" href="runtime/src/crystal_editor/agent/v5_control.py">闭环编辑流程源码</a>
+      <p>每个活跃母体提交十个首稿，复审最多替换三个。若首稿全部合规，且至少两个惯用胞非平庸、静态分解能不高于 <span class="math" data-tex="+5&#92;,&#92;mathrm{meV/atom}" role="math"></span>，闭环编辑跳过复审。</p>
+      <p>自适应复审回放沿用相同的对话与名额分配机制。默认策略 C 根据首稿质量和已用骨架配额决定是否复审，固定轮次的策略则仅在指定轮次复审。</p>
+    </article>
+  </div>
+  <h2 id="isolation">搜索阶段的数据隔离与最终评估</h2>
+  <p>搜索只使用当前母体、同一策略生成的候选及已返回的物理观测。名单冻结前，搜索过程无法访问历史实验、其他策略的记录、带隙评分模型或新颖性参考库。</p>
+  <div class="duo modules">
+    <article class="panel">
+      <h3>物理评估与访问控制</h3>
+      <a class="path" href="runtime/src/crystal_editor/physics/editor_boundary.py">数据访问规则源码</a>
+      <p>CHGNet 弛豫后，按固定 MP 凸包计算分解能。XBERT 分别对保存胞、原胞和惯用胞分类，结果只反馈给生成该候选的策略。</p>
+      <p>Python 审计钩子同时检查原始路径与解析符号链接后的路径。系统递归检查输入，拒绝含有历史命中或新颖性字段的记录。</p>
+    </article>
+    <article class="panel">
+      <h3>独立对照与离线回放</h3>
+      <a class="path" href="runtime/src/crystal_editor/baselines/nollm.py">无模型对照流程源码</a>
+      <p>开放启发式与化学替位分别维护历史记录，共用编辑解释器和配额规则。无模型对照不能读取模型凭据，使用模型的策略不能调用规则生成器补充候选。</p>
+      <p>离线回放先确定复审结果与评估名额分配，再匹配已冻结的物理记录和盲评标签。</p>
+    </article>
+  </div>
+</section>
+
+<section id="physics" hidden>
+  <h1>理化特征</h1>
+  <p class="lead">闭环编辑的 1,000 个弛豫末态覆盖 61 种元素和 83 个空间群。555 个严格命中涉及 66 个空间群，包含 81 个按组累计的新骨架代表。</p>
+  <figure class="panel composition-plot">
+    <figcaption>元素在末态中的出现频次 <small>每个结构对同一元素只计一次</small></figcaption>
+    <div id="elementGrid" aria-label="按末态元素筛选结构"><button data-element="Sn" data-band="6" aria-label="含 Sn 的结构 · 165 个"><strong>Sn</strong><span>165</span></button><button data-element="In" data-band="5" aria-label="含 In 的结构 · 140 个"><strong>In</strong><span>140</span></button><button data-element="Pt" data-band="5" aria-label="含 Pt 的结构 · 140 个"><strong>Pt</strong><span>140</span></button><button data-element="Au" data-band="5" aria-label="含 Au 的结构 · 122 个"><strong>Au</strong><span>122</span></button><button data-element="Tl" data-band="5" aria-label="含 Tl 的结构 · 111 个"><strong>Tl</strong><span>111</span></button><button data-element="Sb" data-band="5" aria-label="含 Sb 的结构 · 110 个"><strong>Sb</strong><span>110</span></button><button data-element="Ir" data-band="5" aria-label="含 Ir 的结构 · 107 个"><strong>Ir</strong><span>107</span></button><button data-element="Se" data-band="4" aria-label="含 Se 的结构 · 98 个"><strong>Se</strong><span>98</span></button><button data-element="O" data-band="4" aria-label="含 O 的结构 · 97 个"><strong>O</strong><span>97</span></button><button data-element="Pd" data-band="4" aria-label="含 Pd 的结构 · 97 个"><strong>Pd</strong><span>97</span></button><button data-element="Cd" data-band="4" aria-label="含 Cd 的结构 · 96 个"><strong>Cd</strong><span>96</span></button><button data-element="La" data-band="4" aria-label="含 La 的结构 · 96 个"><strong>La</strong><span>96</span></button><button data-element="Bi" data-band="4" aria-label="含 Bi 的结构 · 95 个"><strong>Bi</strong><span>95</span></button><button data-element="Ge" data-band="4" aria-label="含 Ge 的结构 · 93 个"><strong>Ge</strong><span>93</span></button><button data-element="Lu" data-band="4" aria-label="含 Lu 的结构 · 91 个"><strong>Lu</strong><span>91</span></button><button data-element="Rh" data-band="4" aria-label="含 Rh 的结构 · 87 个"><strong>Rh</strong><span>87</span></button><button data-element="Ba" data-band="4" aria-label="含 Ba 的结构 · 84 个"><strong>Ba</strong><span>84</span></button><button data-element="Ag" data-band="4" aria-label="含 Ag 的结构 · 83 个"><strong>Ag</strong><span>83</span></button><button data-element="S" data-band="4" aria-label="含 S 的结构 · 80 个"><strong>S</strong><span>80</span></button><button data-element="Hf" data-band="4" aria-label="含 Hf 的结构 · 79 个"><strong>Hf</strong><span>79</span></button><button data-element="Pb" data-band="4" aria-label="含 Pb 的结构 · 79 个"><strong>Pb</strong><span>79</span></button><button data-element="Hg" data-band="4" aria-label="含 Hg 的结构 · 78 个"><strong>Hg</strong><span>78</span></button><button data-element="Na" data-band="4" aria-label="含 Na 的结构 · 77 个"><strong>Na</strong><span>77</span></button><button data-element="Te" data-band="4" aria-label="含 Te 的结构 · 75 个"><strong>Te</strong><span>75</span></button><button data-element="Y" data-band="4" aria-label="含 Y 的结构 · 75 个"><strong>Y</strong><span>75</span></button><button data-element="K" data-band="4" aria-label="含 K 的结构 · 71 个"><strong>K</strong><span>71</span></button><button data-element="Li" data-band="4" aria-label="含 Li 的结构 · 69 个"><strong>Li</strong><span>69</span></button><button data-element="Rb" data-band="4" aria-label="含 Rb 的结构 · 69 个"><strong>Rb</strong><span>69</span></button><button data-element="Br" data-band="4" aria-label="含 Br 的结构 · 68 个"><strong>Br</strong><span>68</span></button><button data-element="Ta" data-band="4" aria-label="含 Ta 的结构 · 66 个"><strong>Ta</strong><span>66</span></button><button data-element="Cl" data-band="4" aria-label="含 Cl 的结构 · 60 个"><strong>Cl</strong><span>60</span></button><button data-element="Cs" data-band="4" aria-label="含 Cs 的结构 · 55 个"><strong>Cs</strong><span>55</span></button><button data-element="Sr" data-band="4" aria-label="含 Sr 的结构 · 52 个"><strong>Sr</strong><span>52</span></button><button data-element="B" data-band="4" aria-label="含 B 的结构 · 50 个"><strong>B</strong><span>50</span></button><button data-element="Ga" data-band="4" aria-label="含 Ga 的结构 · 50 个"><strong>Ga</strong><span>50</span></button><button data-element="Sc" data-band="3" aria-label="含 Sc 的结构 · 49 个"><strong>Sc</strong><span>49</span></button><button data-element="Zr" data-band="3" aria-label="含 Zr 的结构 · 49 个"><strong>Zr</strong><span>49</span></button><button data-element="Zn" data-band="3" aria-label="含 Zn 的结构 · 48 个"><strong>Zn</strong><span>48</span></button><button data-element="Al" data-band="3" aria-label="含 Al 的结构 · 46 个"><strong>Al</strong><span>46</span></button><button data-element="Mg" data-band="3" aria-label="含 Mg 的结构 · 46 个"><strong>Mg</strong><span>46</span></button><button data-element="As" data-band="3" aria-label="含 As 的结构 · 42 个"><strong>As</strong><span>42</span></button><button data-element="Cu" data-band="3" aria-label="含 Cu 的结构 · 42 个"><strong>Cu</strong><span>42</span></button><button data-element="F" data-band="3" aria-label="含 F 的结构 · 42 个"><strong>F</strong><span>42</span></button><button data-element="Ca" data-band="3" aria-label="含 Ca 的结构 · 41 个"><strong>Ca</strong><span>41</span></button><button data-element="P" data-band="3" aria-label="含 P 的结构 · 40 个"><strong>P</strong><span>40</span></button><button data-element="Nb" data-band="3" aria-label="含 Nb 的结构 · 39 个"><strong>Nb</strong><span>39</span></button><button data-element="Si" data-band="3" aria-label="含 Si 的结构 · 36 个"><strong>Si</strong><span>36</span></button><button data-element="I" data-band="3" aria-label="含 I 的结构 · 31 个"><strong>I</strong><span>31</span></button><button data-element="Ti" data-band="3" aria-label="含 Ti 的结构 · 27 个"><strong>Ti</strong><span>27</span></button><button data-element="Ni" data-band="3" aria-label="含 Ni 的结构 · 26 个"><strong>Ni</strong><span>26</span></button><button data-element="Re" data-band="3" aria-label="含 Re 的结构 · 25 个"><strong>Re</strong><span>25</span></button><button data-element="N" data-band="2" aria-label="含 N 的结构 · 22 个"><strong>N</strong><span>22</span></button><button data-element="Mo" data-band="2" aria-label="含 Mo 的结构 · 19 个"><strong>Mo</strong><span>19</span></button><button data-element="Ru" data-band="2" aria-label="含 Ru 的结构 · 19 个"><strong>Ru</strong><span>19</span></button><button data-element="C" data-band="2" aria-label="含 C 的结构 · 16 个"><strong>C</strong><span>16</span></button><button data-element="W" data-band="2" aria-label="含 W 的结构 · 16 个"><strong>W</strong><span>16</span></button><button data-element="Os" data-band="2" aria-label="含 Os 的结构 · 15 个"><strong>Os</strong><span>15</span></button><button data-element="H" data-band="2" aria-label="含 H 的结构 · 13 个"><strong>H</strong><span>13</span></button><button data-element="Be" data-band="2" aria-label="含 Be 的结构 · 10 个"><strong>Be</strong><span>10</span></button><button data-element="Co" data-band="1" aria-label="含 Co 的结构 · 4 个"><strong>Co</strong><span>4</span></button><button data-element="V" data-band="1" aria-label="含 V 的结构 · 1 个"><strong>V</strong><span>1</span></button></div>
+    <p class="note">按组分数统计，四元 514、三元 324、五元 159、二元 3。颜色越深，元素出现频次越高。点击元素可检视对应末态。</p>
+  </figure>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="blind">电子填充与带隙评分</h2>
+      <p>扩胞可能掩盖原胞电子数的奇偶性。分别以 <span class="math" data-tex="0.10" role="math"></span> 和 <span class="math" data-tex="0.01&#92;,&#92;mathrm{&#92;mathring A}" role="math"></span> 的容差还原原胞，两组电子数均须为偶数，且至少一组满足空间群填充条件。名单冻结后另用 <span class="math" data-tex="G_{&#92;mathrm{eval}}" role="math"></span> 对候选排序。</p>
+      <div id="gap-score">
+        <div class="equation math" data-tex="&#92;begin{gathered}
+        n_e(&#92;tau)=&#92;sum_{i&#92;in&#92;mathrm{prim}(&#92;tau)}Z_i&#92;&#92;
+        &#92;forall&#92;tau:&#92; n_e(&#92;tau)&#92;in2&#92;mathbb Z&#92;&#92;
+        &#92;exists&#92;tau:&#92; n_e(&#92;tau)&#92;in&#92;mathcal F(g_&#92;tau)&#92;&#92;
+        G_{&#92;mathrm{eval}}(x)=&#92;widehat{&#92;Pr}(E_g&gt;0.05&#92;,&#92;mathrm{eV}&#92;mid x)
+        &#92;end{gathered}" role="math"></div>
+        <p>104 个严格 TI/TCI 命中中，<strong>103 个</strong>通过填充检验。联合盲评验证集含 257 条记录，五项重叠检查均为零，<span class="math" data-tex="&#92;mathrm{AUROC}=0.9518" role="math"></span>。</p>
+      </div>
+    </div>
+    <figure class="panel">
+      <figcaption>名单冻结后的带隙评分分布 <small>103 个填充相容候选</small></figcaption>
+      <div id="gapScores" class="measures"><div class="measure"><span>[0.0, 0.1)</span><div aria-hidden="true"><i style="width:79.61165%"></i></div><b>82</b><small>79.6%</small></div><div class="measure"><span>[0.1, 0.2)</span><div aria-hidden="true"><i style="width:3.88350%"></i></div><b>4</b><small>3.9%</small></div><div class="measure"><span>[0.2, 0.5)</span><div aria-hidden="true"><i style="width:5.82524%"></i></div><b>6</b><small>5.8%</small></div><div class="measure"><span>[0.5, 1.0]</span><div aria-hidden="true"><i style="width:10.67961%"></i></div><b>11</b><small>10.7%</small></div></div>
+      <p class="note">在原始最终实验中，<span class="math" data-tex="G_{&#92;mathrm{eval}}&#92;ge0.50" role="math"></span> 的 11 个候选来自 2 个母体。p30075 贡献 10 个，p30238 贡献 1 个。</p>
+    </figure>
+  </article>
+  <details id="purging">
+    <summary>查看五阶段去污染与重叠检查</summary>
+    <p>按约化配比和双向匿名骨架匹配，移除与 3,176 个有效末态及 240 个母体重叠的连通分量。联合盲评剔除 68 组、633 行，保留 1,632 条记录。末五列为剔除后的交集数。</p>
+    <div class="scroll" tabindex="0"><table id="audit"><thead><tr><th>实验</th><th>验证行数</th><th>AUROC</th><th>配比</th><th>骨架正向</th><th>骨架反向</th><th>母体配比</th><th>母体骨架</th></tr></thead><tbody><tr><td>v3.1</td><td>461</td><td>0.9841</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>v4</td><td>465</td><td>0.9797</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>v5 · 阶段 2</td><td>279</td><td>0.9628</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>v5 · 终轮</td><td>259</td><td>0.9514</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>v5 · 加入无 LLM 对照</td><td>257</td><td>0.9518</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></div>
+    <p>最终实验的独立盲评剔除 65 组、630 条记录，保留 1635 条，验证集 <span class="math" data-tex="&#92;mathrm{AUROC}=0.9514" role="math"></span>。分布图与检视器使用该次评分，跨策略比较使用联合盲评评分。</p>
+    <div class="scroll" tabindex="0"><table id="purge"><thead><tr><th>分区</th><th>原始</th><th>剔除</th><th>余下</th></tr></thead><tbody><tr><td>训练集</td><td>1414</td><td>312</td><td>1102</td></tr><tr><td>校准集</td><td>386</td><td>112</td><td>274</td></tr><tr><td>验证集</td><td>465</td><td>206</td><td>259</td></tr></tbody></table></div>
+    <p><span class="math" data-tex="Z_i" role="math"></span> 为原子序数，<span class="math" data-tex="&#92;mathcal F(g_&#92;tau)" role="math"></span> 为对应空间群允许的填充集合，空间群 220 的四电子填充是例外，须从允许的集合中排除。填充相容不能单独确定带隙。</p>
+  </details>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="geometry">局域磁矩、残余受力与体积</h2>
+      <p>较大的局域磁矩可能限制非磁拓扑分类器的适用范围。最大原子力用于检查弛豫程度，每原子体积用于识别异常压缩或膨胀。</p>
+      <div class="equation math" data-tex="&#92;begin{gathered}
+      |&#92;mu|_{&#92;max}&lt;0.10&#92;,&#92;mu_{&#92;mathrm B},&#92;quad f_{&#92;max}&#92;le 0.05&#92;,&#92;mathrm{eV/&#92;mathring A}&#92;&#92;
+      V/N&#92;in[5,50]&#92;,&#92;mathrm{&#92;mathring A}^3/&#92;mathrm{atom}
+      &#92;end{gathered}" role="math"></div>
+      <p>555 个严格命中中，<strong>552 个（99.5%）</strong>满足受力条件，<strong>540 个（97.3%）</strong>满足低磁矩条件。全部末态的每原子体积为 9.47–40.34 Å³/atom，中位数为 22.26 Å³/atom。</p>
+    </div>
+    <figure class="panel">
+      <figcaption>弛豫后的每原子体积 <small>1,000 个末态 · Å³/atom</small></figcaption>
+      <div id="volumes" class="measures"><div class="measure"><span>5 至 10</span><div aria-hidden="true"><i style="width:0.50000%"></i></div><b>5</b><small>0.5%</small></div><div class="measure"><span>10 至 15</span><div aria-hidden="true"><i style="width:11.10000%"></i></div><b>111</b><small>11.1%</small></div><div class="measure"><span>15 至 20</span><div aria-hidden="true"><i style="width:24.70000%"></i></div><b>247</b><small>24.7%</small></div><div class="measure"><span>20 至 25</span><div aria-hidden="true"><i style="width:28.70000%"></i></div><b>287</b><small>28.7%</small></div><div class="measure"><span>25 至 30</span><div aria-hidden="true"><i style="width:14.20000%"></i></div><b>142</b><small>14.2%</small></div><div class="measure"><span>30 至 50</span><div aria-hidden="true"><i style="width:20.80000%"></i></div><b>208</b><small>20.8%</small></div></div>
+      <p class="note">体积分布统计全部弛豫末态。受力与磁矩条件分别在严格命中中检查。</p>
+    </figure>
+  </article>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="depth">相竞争与能量扰动</h2>
+      <p>近凸包候选的排序可能受能量偏差影响。固定 MP 参考相，将候选能量统一上移 <span class="math" data-tex="&#92;Delta=+24.51&#92;,&#92;mathrm{meV/atom}" role="math"></span>，重建竞争凸包 <span class="math" data-tex="H_&#92;Delta" role="math"></span>，再从高置信候选中筛选稳健子集。</p>
+      <div id="robustness">
+        <div class="equation math" data-tex="&#92;begin{gathered}
+        d_j^+(&#92;Delta)=E_j+&#92;Delta-H_&#92;Delta(x_j)&#92;&#92;
+        Q_{&#92;mathrm{rob}}=&#92;sum_{j&#92;in&#92;mathcal I} P_j&#92;,&#92;mathbf 1[d_j^+(&#92;Delta)&#92;le10^{-4}]
+        &#92;end{gathered}" role="math"></div>
+        <p>555 个严格命中中，深稳候选 <strong>234 个（42.2%）</strong>，浅稳候选 321 个。能量上移后，单策略独立竞争保留 <strong>70 个</strong>，同组联合竞争保留 69 个。</p>
+      </div>
+    </div>
+    <figure class="panel">
+      <figcaption>各项物理判据的命中数 <small>1,000 次正式评估</small></figcaption>
+      <div id="funnel" class="measures"><div class="measure"><span>正式评估 <span class="math" data-tex="F" role="math"></span></span><div aria-hidden="true"><i style="width:100.00000%"></i></div><b>1,000</b><small>100.0%</small></div><div class="measure"><span>有效交付 <span class="math" data-tex="E" role="math"></span></span><div aria-hidden="true"><i style="width:98.00000%"></i></div><b>980</b><small>98.0%</small></div><div class="measure"><span>交付中 <span class="math" data-tex="E_{&#92;mathrm d}&lt;0" role="math"></span></span><div aria-hidden="true"><i style="width:71.80000%"></i></div><b>718</b><small>71.8%</small></div><div class="measure"><span>严格拓扑 <span class="math" data-tex="T" role="math"></span></span><div aria-hidden="true"><i style="width:55.50000%"></i></div><b>555</b><small>55.5%</small></div><div class="measure"><span>低磁矩 <span class="math" data-tex="T_{&#92;mathrm{low}&#92;text{-}&#92;mu}" role="math"></span></span><div aria-hidden="true"><i style="width:54.00000%"></i></div><b>540</b><small>54.0%</small></div><div class="measure"><span>深稳 <span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span></span><div aria-hidden="true"><i style="width:23.40000%"></i></div><b>234</b><small>23.4%</small></div><div class="measure"><span>高置信 <span class="math" data-tex="I" role="math"></span></span><div aria-hidden="true"><i style="width:21.30000%"></i></div><b>213</b><small>21.3%</small></div><div class="measure"><span>竞争稳健 <span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span></span><div aria-hidden="true"><i style="width:7.00000%"></i></div><b>70</b><small>7.0%</small></div></div>
+      <p class="note">深稳区与浅稳区的 TI/TCI 占比分别为 14.1% 和 22.1%。低磁矩与深稳为独立筛选条件。</p>
+    </figure>
+  </article>
+  <details id="depthBreakdown">
+    <summary>查看深浅稳区分项与竞争相判据</summary>
+    <div class="scroll" tabindex="0"><table id="depthTable"><thead><tr><th>能区</th><th>命中</th><th>TSM</th><th>TI/TCI</th><th>填充相容</th><th>力收敛</th><th>低磁矩</th><th><span class="math" data-tex="I" role="math"></span></th><th>联合竞争<span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span></th></tr></thead><tbody><tr><td>深稳区</td><td>234</td><td>201</td><td>33</td><td>33</td><td>233</td><td>225</td><td>213</td><td>69</td></tr><tr><td>浅稳区</td><td>321</td><td>250</td><td>71</td><td>70</td><td>319</td><td>315</td><td>0</td><td>0</td></tr><tr><td>全部</td><td>555</td><td>451</td><td>104</td><td>103</td><td>552</td><td>540</td><td>213</td><td>69</td></tr></tbody></table></div>
+    <p>深稳区包含 <span class="math" data-tex="-25&#92;,&#92;mathrm{meV/atom}" role="math"></span> 的边界值。<span class="math" data-tex="H_&#92;Delta(x_j)" role="math"></span> 表示配比 <span class="math" data-tex="x_j" role="math"></span> 处的凸包能量，单位为 <span class="math" data-tex="&#92;mathrm{meV/atom}" role="math"></span>。表中末列采用最终实验的组内联合竞争，条形图采用单策略独立竞争。</p>
+    <div class="equation math" data-tex="P_j=C_j&#92;,&#92;mathbf 1[p_j^{&#92;min}&#92;ge0.80,&#92; m_j&lt;0.10]" role="math"></div>
+    <p>惯用胞非平庸概率为 <span class="math" data-tex="p_{&#92;mathrm{conv}}=1-P_{&#92;mathrm{conv}}(&#92;mathrm{Trivial})" role="math"></span>。<span class="math" data-tex="p_j^{&#92;min}" role="math"></span> 为三种晶胞表示中最低的非平庸概率，<span class="math" data-tex="m_j=|&#92;mu|_{&#92;max,j}/&#92;mu_{&#92;mathrm B}" role="math"></span>。<span class="math" data-tex="C_j" role="math"></span> 要求 MP 未知配比、三种表示同类、凝聚态及电子奇偶检查通过，绝缘体类还须填充相容。</p>
+  </details>
+
+  <article class="diagnosis">
+    <div>
+      <h2 id="agreement">晶胞表示与新骨架覆盖</h2>
+      <p>同一结构在原胞与惯用胞下可能获得不同预测。高置信筛选要求两种表示均非平庸。新骨架统计则忽略元素种类，在各母体组内按提交评估的顺序识别与母体、参考库和已有代表均不匹配的结构。</p>
+      <div class="equation math" data-tex="&#92;begin{gathered}
+      c_{&#92;mathrm{prim}},c_{&#92;mathrm{conv}}&#92;in&#92;mathcal N,&#92;quad p_{&#92;mathrm{conv}}&#92;ge0.80&#92;&#92;
+      k_j=&#92;mathbf 1[&#92;nexists&#92;,y&#92;in&#92;mathcal A_j:x_j&#92;sim_{&#92;mathrm{anon}}y]
+      &#92;end{gathered}" role="math"></div>
+      <p>原胞与惯用胞在 <strong>908 个末态（90.8%）</strong>上分类相同。严格命中覆盖 66 个空间群，最常见的三个为 <span class="space-group"><span class="math" data-tex="P&#92;bar{6}m2" role="math"></span>（第 187 号） 48 个</span>、<span class="space-group"><span class="math" data-tex="P&#92;bar{3}m1" role="math"></span>（第 164 号） 45 个</span>、<span class="space-group"><span class="math" data-tex="R&#92;bar{3}m" role="math"></span>（第 166 号） 43 个</span>，共有 <strong>81 个新骨架代表</strong>。</p>
+    </div>
+    <figure class="panel">
+      <figcaption>拓扑预测的表示依赖性 <small>行为原胞，列为惯用胞 · 1,000 个末态</small></figcaption>
+      <div id="matrix"><div class="scroll" tabindex="0"><table id="cellMatrix"><thead><tr><th>原胞</th><th>TI/TCI</th><th>TSM</th><th>Trivial</th></tr></thead><tbody><tr><td>TI/TCI</td><td>145</td><td>5</td><td>5</td></tr><tr><td>TSM</td><td>27</td><td>571</td><td>36</td></tr><tr><td>Trivial</td><td>6</td><td>13</td><td>192</td></tr></tbody></table></div></div>
+      <p class="note">非对角线记录表明，原胞与惯用胞在 9.2% 的末态（92/1,000）上分类不同。保存胞与原胞有 1 个末态分类不同。</p>
+    </figure>
+  </article>
+</section>
+
+<section id="experiments" hidden>
+  <h1>实验对比</h1>
+  <p class="lead">在 5 个母体组的等预算对照中，开放启发式、化学替位和闭环编辑的严格命中率分别为 18.3%、26.4% 和 55.5%。第 3 组另设单轮编辑对照，闭环编辑增加的命中主要来自浅稳区。</p>
+  <div class="comparison-visuals">
+    <figure class="panel arm-plot">
+      <figcaption>各策略的最终命中数</figcaption>
+      <div id="groupScope" class="switches" role="group" aria-label="策略比较范围">
+        <button data-range="all" aria-pressed="true">全部 5 组 · 预算 1,000 次</button>
+        <button data-range="pool3" aria-pressed="false">第 3 组 · 预算 200 次</button>
+      </div>
+      <div id="groupMetric" class="switches" role="group" aria-label="策略比较指标">
+        <button data-field="T" aria-pressed="true"><span class="math" data-tex="T" role="math"></span> · 严格拓扑</button>
+        <button data-field="deep_T"><span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span> · 深稳</button>
+        <button data-field="I"><span class="math" data-tex="I" role="math"></span> · 高置信</button>
+        <button data-field="TI_fill"><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span> · 填充相容</button>
+        <button data-field="K"><span class="math" data-tex="K" role="math"></span> · 新骨架</button>
+      </div>
+      <div id="armBars">
+        <div data-group="all"><div class="rung no_llm_open"><span>开放启发式</span><div><i style="width:18.30000%"></i></div><strong>18.3%</strong><small>183/1000</small></div><div class="rung no_llm_rule"><span>化学替位</span><div><i style="width:26.40000%"></i></div><strong>26.4%</strong><small>264/1000</small></div><div class="rung v5_react"><span>闭环编辑</span><div><i style="width:55.50000%"></i></div><strong>55.5%</strong><small>555/1000</small></div></div>
+        <div data-group="pool3" hidden><div class="rung no_llm_open"><span>开放启发式</span><div><i style="width:17.00000%"></i></div><strong>17.0%</strong><small>34/200</small></div><div class="rung no_llm_rule"><span>化学替位</span><div><i style="width:29.00000%"></i></div><strong>29.0%</strong><small>58/200</small></div><div class="rung v4_clean"><span>单轮编辑</span><div><i style="width:50.50000%"></i></div><strong>50.5%</strong><small>101/200</small></div><div class="rung v5_react"><span>闭环编辑</span><div><i style="width:68.00000%"></i></div><strong>68.0%</strong><small>136/200</small></div></div>
+      </div>
+      <p class="note" id="groupSummary" aria-live="polite"></p>
+    </figure>
+    <figure class="panel curves">
+      <figcaption>相同预算下的累计命中 <small>5 组合计预算 1,000 次</small></figcaption>
+      <div class="curve-switch" role="group" aria-label="累计指标">
+        <button data-curve="T"><span class="math" data-tex="T" role="math"></span> · 严格拓扑</button>
+        <button data-curve="deep_T"><span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span> · 深稳</button>
+        <button data-curve="I"><span class="math" data-tex="I" role="math"></span> · 高置信</button>
+      </div>
+      <svg id="experimentCurve" role="img" aria-label="三种策略的累计命中数"></svg>
+      <div class="experiment-key" aria-live="polite">
+        <div data-arm="v5_react">闭环编辑<b></b></div>
+        <div data-arm="no_llm_rule">化学替位<b></b></div>
+        <div data-arm="no_llm_open">开放启发式<b></b></div>
+      </div>
+      <p class="note">横轴按评估预算的分配顺序累计，未使用的名额计入预算但不增加命中数。</p>
+    </figure>
+  </div>
+
+  <h2 id="nollm">5 个母体组的三种策略对照</h2>
+  <p>三种策略共用 240 个母体，各有 1,000 次评估预算。以母体 <span class="math" data-tex="r" role="math"></span> 为配对单位，<span class="math" data-tex="Y_{a,r}" role="math"></span> 表示策略 <span class="math" data-tex="a" role="math"></span> 在该母体上的严格命中数。未获得评估名额的母体记零。</p>
+  <div class="equation math" data-tex="D_r=Y_{&#92;mathrm{right},r}-Y_{&#92;mathrm{left},r},&#92;qquad &#92;Delta_{&#92;mathrm{pp}}=&#92;frac{100}{B}&#92;sum_r D_r" role="math"></div>
+  <div class="counts">
+    <div>
+      <strong>+37.20 pp</strong>
+      <p>闭环编辑相对开放启发式<br>555 对 183 个严格命中，<span class="math" data-tex="p=1.32 &#92;times 10^{-19}" role="math"></span></p>
+    </div>
+    <div>
+      <strong>+29.10 pp</strong>
+      <p>闭环编辑相对化学替位<br>555 对 264 个严格命中，<span class="math" data-tex="p=2.72 &#92;times 10^{-15}" role="math"></span><br><span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[+22.50, +35.70]&#92;,&#92;mathrm{pp}" role="math"></span></p>
+    </div>
+    <div>
+      <strong>81 vs 3</strong>
+      <p>闭环编辑与化学替位的新骨架代表数<br>按各组内首次出现的匿名骨架统计。</p>
+    </div>
+  </div>
+  <div class="panel comparison" id="mainComparison">
+    <div class="controls">
+      <label>比较范围<select id="offscope"><option value="all">5 组合计</option><option value="pool3">第 3 组 · 四种策略</option><option value="pool1">第 1 组</option><option value="pool2">第 2 组</option><option value="pool4">第 4 组</option><option value="pool5">第 5 组</option></select></label>
+      <label>评估终点<select id="offfield"><option value="T">严格命中 T</option><option value="deep_T">深稳 T</option><option value="I">高置信候选 I</option><option value="Qrob">单策略竞争稳健候选</option><option value="TI_fill">填充相容候选</option><option value="K">新骨架代表 K</option><option value="E">有效交付 E</option><option value="T_fresh">历史几何新颖候选</option><option value="G20">带隙评分阈值 0.20</option><option value="G50">带隙评分阈值 0.50</option></select></label>
+    </div>
+    <div id="offrates"></div>
+    <p class="note">差值为右侧策略的产率减去左侧策略的产率。预算产率以预分配的评估预算为分母，实际产率以各策略的正式评估次数为分母。</p>
+    <div id="offpairs"></div>
+  </div>
+  <div class="duo chart-text">
+    <figure class="panel">
+      <figcaption>闭环编辑的组间差异 <small>每组 200 次评估</small></figcaption>
+      <img src="assets/pools.svg" alt="闭环编辑在 5 个母体组的严格命中率，第 3 组最高">
+    </figure>
+    <div>
+      <p>闭环编辑在各组的严格命中率为 <strong>39.0%–68.0%</strong>，组间样本标准差为 <span class="math" data-tex="11.03&#92;,&#92;mathrm{pp}" role="math"></span>，按组翻转符号的检验结果为 <span class="math" data-tex="p=0.0625" role="math"></span>。</p>
+      <p>按单策略独立竞争计算，闭环编辑与化学替位分别保留 70 和 61 个稳健候选。差值为 <span class="math" data-tex="+0.90&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[-1.30,&#92;,+3.10]&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="p=0.4993" role="math"></span>，未达到显著水平。</p>
+    </div>
+  </div>
+  <details>
+    <summary>配对检验、补充提案与各轮正式评估</summary>
+    <p>按母体组及 A/B/C 层进行 20,000 次配对重采样，构造百分位置信区间。双侧精确检验按母体翻转差值符号。严格命中率以外的比较为探索性分析，未校正多重比较。</p>
+    <div class="rule-block">
+      <div class="equation math" data-tex="p_{&#92;min}=&#92;frac{2}{2^5}=0.0625" role="math"></div>
+      <p>同一轮的候选竞争有限的评估名额，按母体独立翻转差值符号所需的可交换性可能不成立。若改为按组翻转，5 个母体组只有 32 种符号组合，上式给出双侧检验可达到的最小概率。</p>
+    </div>
+    <p>在相同的评估预算下，闭环编辑比化学替位多获得 291 个严格命中，产率差为 <span class="math" data-tex="+29.10&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[+22.50,&#92;,+35.70]&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="p=2.72 &#92;times 10^{-15}" role="math"></span>。化学替位实际提交 977 次评估，空缺 23 个名额，实际产率为 27.0%。按各策略的正式评估次数计算，产率差为 <span class="math" data-tex="+28.48&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[+21.84,&#92;,+35.07]&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="p=8.86 &#92;times 10^{-15}" role="math"></span>。</p>
+    <p>第 3 组的化学替位策略在第三轮初选时仅选出 42 个候选。揭盲前统一允许仍有配额的母体各补提至多 10 个候选，再分配评估名额。两种无模型策略共追加 390 次静态测量，提交 1977 次正式评估，其中开放启发式在第 5 组有一次资源保护失败。</p>
+    <div class="scroll" tabindex="0"><table id="offwaves"><thead><tr><th>母体组</th><th>策略</th><th>轮次</th><th>初选</th><th>补批</th><th>追加静态</th><th>补批入选</th><th>正式评估</th><th>空缺名额</th></tr></thead><tbody><tr class="baseline"><td>第 2 组</td><td>化学替位</td><td>3</td><td>49</td><td>11</td><td>110</td><td>11</td><td>52</td><td>0</td></tr><tr class="baseline"><td>第 3 组</td><td>化学替位</td><td>3</td><td>42</td><td>8</td><td>80</td><td>8</td><td>46</td><td>6</td></tr><tr class="baseline"><td>第 4 组</td><td>化学替位</td><td>3</td><td>38</td><td>8</td><td>80</td><td>7</td><td>44</td><td>8</td></tr><tr class="baseline"><td>第 5 组</td><td>化学替位</td><td>3</td><td>32</td><td>12</td><td>120</td><td>12</td><td>43</td><td>9</td></tr></tbody></table></div>
+    <div class="scroll" tabindex="0"><table id="waveSummary"><thead><tr><th>母体组</th><th>策略</th><th>第一轮</th><th>第二轮</th><th>第三轮</th><th>正式评估</th><th>空缺名额</th></tr></thead><tbody><tr class="baseline"><td>第 1 组</td><td>开放启发式</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 1 组</td><td>化学替位</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="current"><td>第 1 组</td><td><span class="pill-yes">闭环编辑</span></td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 2 组</td><td>开放启发式</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 2 组</td><td>化学替位</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="current"><td>第 2 组</td><td><span class="pill-yes">闭环编辑</span></td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 3 组</td><td>开放启发式</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 3 组</td><td>化学替位</td><td>96</td><td>52</td><td>46</td><td>194</td><td>6</td></tr><tr><td>第 3 组</td><td>单轮编辑</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="current"><td>第 3 组</td><td><span class="pill-yes">闭环编辑</span></td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 4 组</td><td>开放启发式</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 4 组</td><td>化学替位</td><td>96</td><td>52</td><td>44</td><td>192</td><td>8</td></tr><tr class="current"><td>第 4 组</td><td><span class="pill-yes">闭环编辑</span></td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 5 组</td><td>开放启发式</td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr><tr class="baseline"><td>第 5 组</td><td>化学替位</td><td>96</td><td>52</td><td>43</td><td>191</td><td>9</td></tr><tr class="current"><td>第 5 组</td><td><span class="pill-yes">闭环编辑</span></td><td>96</td><td>52</td><td>52</td><td>200</td><td>0</td></tr></tbody></table></div>
+  </details>
+  <details>
+    <summary>各母体组和策略的完整终点计数</summary>
+    <p>下表按单策略独立竞争计算 <span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span>。G20 和 G50 分别要求填充相容、联合盲评带隙评分至少为 <span class="math" data-tex="0.20" role="math"></span> 和 <span class="math" data-tex="0.50" role="math"></span>。</p>
+    <div class="scroll" tabindex="0"><table id="offsummary"><thead><tr><th>母体组</th><th>策略</th><th>预算</th><th>正式评估</th><th>空缺名额</th><th><span class="math" data-tex="T" role="math"></span></th><th><span class="math" data-tex="T/B" role="math"></span></th><th><span class="math" data-tex="T/F" role="math"></span></th><th><span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span></th><th><span class="math" data-tex="I" role="math"></span></th><th><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></th><th><span class="math" data-tex="K" role="math"></span></th><th><span class="math" data-tex="E" role="math"></span></th><th><span class="math" data-tex="T_{&#92;mathrm{fresh}}" role="math"></span></th><th><span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span></th><th>G20</th><th>G50</th></tr></thead><tbody><tr class="baseline"><td>1</td><td>开放启发式</td><td>200</td><td>200</td><td>0</td><td>32</td><td>16.0%</td><td>16.0%</td><td>19</td><td>15</td><td>4</td><td>8</td><td>197</td><td>32</td><td>4</td><td>0</td><td>0</td></tr><tr class="baseline"><td>1</td><td>化学替位</td><td>200</td><td>200</td><td>0</td><td>54</td><td>27.0%</td><td>27.0%</td><td>34</td><td>25</td><td>12</td><td>2</td><td>195</td><td>42</td><td>11</td><td>0</td><td>0</td></tr><tr class="current"><td>1</td><td><span class="pill-yes">闭环编辑</span></td><td>200</td><td>200</td><td>0</td><td>78</td><td>39.0%</td><td>39.0%</td><td>28</td><td>20</td><td>19</td><td>7</td><td>197</td><td>70</td><td>8</td><td>0</td><td>0</td></tr><tr class="baseline"><td>2</td><td>开放启发式</td><td>200</td><td>200</td><td>0</td><td>32</td><td>16.0%</td><td>16.0%</td><td>18</td><td>15</td><td>3</td><td>2</td><td>197</td><td>32</td><td>4</td><td>0</td><td>0</td></tr><tr class="baseline"><td>2</td><td>化学替位</td><td>200</td><td>200</td><td>0</td><td>58</td><td>29.0%</td><td>29.0%</td><td>36</td><td>32</td><td>20</td><td>0</td><td>193</td><td>57</td><td>12</td><td>3</td><td>2</td></tr><tr class="current"><td>2</td><td><span class="pill-yes">闭环编辑</span></td><td>200</td><td>200</td><td>0</td><td>105</td><td>52.5%</td><td>52.5%</td><td>42</td><td>40</td><td>30</td><td>17</td><td>191</td><td>105</td><td>8</td><td>11</td><td>10</td></tr><tr class="baseline"><td>3</td><td>开放启发式</td><td>200</td><td>200</td><td>0</td><td>34</td><td>17.0%</td><td>17.0%</td><td>16</td><td>16</td><td>3</td><td>3</td><td>199</td><td>33</td><td>8</td><td>0</td><td>0</td></tr><tr class="baseline"><td>3</td><td>化学替位</td><td>200</td><td>194</td><td>6</td><td>58</td><td>29.0%</td><td>29.9%</td><td>24</td><td>21</td><td>8</td><td>0</td><td>191</td><td>54</td><td>9</td><td>0</td><td>0</td></tr><tr><td>3</td><td>单轮编辑</td><td>200</td><td>200</td><td>0</td><td>101</td><td>50.5%</td><td>50.5%</td><td>51</td><td>48</td><td>25</td><td>12</td><td>195</td><td>94</td><td>24</td><td>3</td><td>1</td></tr><tr class="current"><td>3</td><td><span class="pill-yes">闭环编辑</span></td><td>200</td><td>200</td><td>0</td><td>136</td><td>68.0%</td><td>68.0%</td><td>52</td><td>49</td><td>25</td><td>21</td><td>196</td><td>131</td><td>13</td><td>3</td><td>0</td></tr><tr class="baseline"><td>4</td><td>开放启发式</td><td>200</td><td>200</td><td>0</td><td>46</td><td>23.0%</td><td>23.0%</td><td>29</td><td>28</td><td>7</td><td>5</td><td>199</td><td>45</td><td>15</td><td>0</td><td>0</td></tr><tr class="baseline"><td>4</td><td>化学替位</td><td>200</td><td>192</td><td>8</td><td>45</td><td>22.5%</td><td>23.4%</td><td>22</td><td>20</td><td>9</td><td>0</td><td>192</td><td>41</td><td>16</td><td>3</td><td>1</td></tr><tr class="current"><td>4</td><td><span class="pill-yes">闭环编辑</span></td><td>200</td><td>200</td><td>0</td><td>111</td><td>55.5%</td><td>55.5%</td><td>47</td><td>45</td><td>11</td><td>18</td><td>196</td><td>107</td><td>13</td><td>2</td><td>0</td></tr><tr class="baseline"><td>5</td><td>开放启发式</td><td>200</td><td>200</td><td>0</td><td>39</td><td>19.5%</td><td>19.5%</td><td>25</td><td>22</td><td>1</td><td>5</td><td>193</td><td>39</td><td>15</td><td>1</td><td>1</td></tr><tr class="baseline"><td>5</td><td>化学替位</td><td>200</td><td>191</td><td>9</td><td>49</td><td>24.5%</td><td>25.7%</td><td>22</td><td>19</td><td>6</td><td>1</td><td>188</td><td>47</td><td>13</td><td>0</td><td>0</td></tr><tr class="current"><td>5</td><td><span class="pill-yes">闭环编辑</span></td><td>200</td><td>200</td><td>0</td><td>125</td><td>62.5%</td><td>62.5%</td><td>65</td><td>59</td><td>18</td><td>18</td><td>200</td><td>124</td><td>28</td><td>1</td><td>1</td></tr><tr class="baseline"><td>5 组合计</td><td>开放启发式</td><td>1000</td><td>1000</td><td>0</td><td>183</td><td>18.3%</td><td>18.3%</td><td>107</td><td>96</td><td>18</td><td>23</td><td>985</td><td>181</td><td>46</td><td>1</td><td>1</td></tr><tr class="baseline"><td>5 组合计</td><td>化学替位</td><td>1000</td><td>977</td><td>23</td><td>264</td><td>26.4%</td><td>27.0%</td><td>138</td><td>117</td><td>55</td><td>3</td><td>959</td><td>241</td><td>61</td><td>6</td><td>3</td></tr><tr class="current"><td>5 组合计</td><td><span class="pill-yes">闭环编辑</span></td><td>1000</td><td>1000</td><td>0</td><td>555</td><td>55.5%</td><td>55.5%</td><td>234</td><td>213</td><td>103</td><td>81</td><td>980</td><td>537</td><td>70</td><td>17</td><td>11</td></tr></tbody></table></div>
+    <p>下表给出最终实验中闭环编辑的分组结果，稳健性按同组联合竞争计算。</p>
+    <div class="scroll" tabindex="0"><table id="poolTable"><thead><tr><th>母体组</th><th><span class="math" data-tex="F" role="math"></span></th><th><span class="math" data-tex="E" role="math"></span></th><th><span class="math" data-tex="T" role="math"></span></th><th><span class="math" data-tex="T/F" role="math"></span></th><th><span class="math" data-tex="T_{&#92;mathrm{fresh}}" role="math"></span></th><th><span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span></th><th><span class="math" data-tex="I" role="math"></span></th><th><span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span></th><th><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></th><th><span class="math" data-tex="K" role="math"></span></th></tr></thead><tbody><tr><td>第 1 组</td><td>200</td><td>197</td><td>78</td><td>39.0%</td><td>70</td><td>28</td><td>20</td><td>8</td><td>19</td><td>7</td></tr><tr><td>第 2 组</td><td>200</td><td>191</td><td>105</td><td>52.5%</td><td>105</td><td>42</td><td>40</td><td>8</td><td>30</td><td>17</td></tr><tr><td>第 3 组</td><td>200</td><td>196</td><td>136</td><td>68.0%</td><td>131</td><td>52</td><td>49</td><td>12</td><td>25</td><td>21</td></tr><tr><td>第 4 组</td><td>200</td><td>196</td><td>111</td><td>55.5%</td><td>107</td><td>47</td><td>45</td><td>13</td><td>11</td><td>18</td></tr><tr><td>第 5 组</td><td>200</td><td>200</td><td>125</td><td>62.5%</td><td>124</td><td>65</td><td>59</td><td>28</td><td>18</td><td>18</td></tr></tbody></table></div>
+  </details>
+  <details id="novelty">
+    <summary>新骨架代表与历史几何新颖性的判据</summary>
+    <div class="duo">
+      <article>
+        <h3>新骨架代表</h3>
+        <p>在母体组 <span class="math" data-tex="b" role="math"></span> 内，按各策略提交评估的顺序比较。<span class="math" data-tex="&#92;mathcal A_j" role="math"></span> 包含对应母体、参考库和此前选出的匿名骨架代表。</p>
+        <div class="equation math" data-tex="&#92;begin{gathered}
+        K=&#92;sum_b&#92;sum_{j&#92;in&#92;mathcal T_b} k_j&#92;&#92;
+        k_j=&#92;mathbf 1[&#92;nexists&#92;,y&#92;in&#92;mathcal A_j:x_j&#92;sim_{&#92;mathrm{anon}}y]
+        &#92;end{gathered}" role="math"></div>
+      </article>
+      <article>
+        <h3>历史几何新颖性</h3>
+        <p>可核对的历史记录由 28,001 条扩至 92,686 条。与同配比历史几何 <span class="math" data-tex="&#92;mathcal H_j" role="math"></span> 双向匹配后，537 个严格命中未见匹配。进一步排除仅有配比记录的冲突后保留 536 个。</p>
+        <div class="equation math" data-tex="T_{&#92;mathrm{fresh}}=&#92;sum_{j&#92;in&#92;mathcal T}&#92;mathbf 1[&#92;nexists&#92;,y&#92;in&#92;mathcal H_j:x_j&#92;simeq y]" role="math"></div>
+      </article>
+    </div>
+  </details>
+
+  <h2 id="paired">第 3 组母体的四种策略配对对照</h2>
+  <p>四种策略共用 48 个母体，评估预算均为 200 次。化学替位实际提交 194 次评估。单轮编辑仅保留最近选出的最佳子代，闭环编辑可沿多个历史子代续编并修订首稿。</p>
+  <div class="paired-review">
+    <figure class="panel">
+      <figcaption>第 3 组 等预算对照</figcaption>
+      <div class="switches" id="pairMode" role="group" aria-label="第 3 组 对照内容">
+        <button data-pair="summary" aria-pressed="true">四种策略总览</button>
+        <button data-pair="endpoints" aria-pressed="false">单轮与闭环 · 8 项终点</button>
+        <button data-pair="parts" aria-pressed="false">能区与编辑来源</button>
+      </div>
+      <div data-review="summary">
+        <div class="scroll" tabindex="0"><table id="poolOverview"><thead><tr><th>策略</th><th>评估</th><th><span class="math" data-tex="T" role="math"></span></th><th>产率</th><th>深稳</th><th><span class="math" data-tex="I" role="math"></span></th><th>填充</th><th><span class="math" data-tex="K" role="math"></span></th></tr></thead><tbody><tr><td>开放启发式</td><td>200</td><td>34</td><td>17.0%</td><td>16</td><td>16</td><td>3</td><td>3</td></tr><tr><td>化学替位</td><td>194</td><td>58</td><td>29.0%</td><td>24</td><td>21</td><td>8</td><td>0</td></tr><tr><td>单轮编辑</td><td>200</td><td>101</td><td>50.5%</td><td>51</td><td>48</td><td>25</td><td>12</td></tr><tr><td>闭环编辑</td><td>200</td><td>136</td><td>68.0%</td><td>52</td><td>49</td><td>25</td><td>21</td></tr></tbody></table></div>
+        <p class="note">产率以评估预算为分母。填充列为填充相容的严格 TI/TCI 命中数。</p>
+      </div>
+      <div data-review="endpoints" hidden>
+        <div class="scroll" tabindex="0"><table id="pairTable"><thead><tr><th>终点</th><th>单轮编辑</th><th>闭环编辑</th><th><span class="math" data-tex="&#92;Delta" role="math"></span>(pp)</th><th>95%区间</th><th>双侧<span class="math" data-tex="p" role="math"></span></th><th>胜/平/负</th></tr></thead><tbody><tr><td><span class="math" data-tex="T" role="math"></span></td><td>101</td><td>136</td><td>+17.5</td><td>[+8.5, +27.0]</td><td><span class="math" data-tex="9.38 &#92;times 10^{-4}" role="math"></span></td><td>21/22/5</td></tr><tr><td><span class="math" data-tex="T_{&#92;mathrm{fresh}}" role="math"></span></td><td>94</td><td>131</td><td>+18.5</td><td>[+9.0, +28.5]</td><td><span class="math" data-tex="9.72 &#92;times 10^{-4}" role="math"></span></td><td>21/21/6</td></tr><tr><td><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></td><td>25</td><td>25</td><td>+0.0</td><td>[-4.5, +4.5]</td><td>1.000</td><td>7/34/7</td></tr><tr><td><span class="math" data-tex="I" role="math"></span></td><td>48</td><td>49</td><td>+0.5</td><td>[-8.5, +9.5]</td><td>1.000</td><td>9/31/8</td></tr><tr><td><span class="math" data-tex="K" role="math"></span></td><td>12</td><td>21</td><td>+4.5</td><td>[-0.5, +10.0]</td><td>0.1396</td><td>9/36/3</td></tr><tr><td><span class="math" data-tex="E" role="math"></span></td><td>195</td><td>196</td><td>+0.5</td><td>[-14.0, +15.5]</td><td>1.000</td><td>15/19/14</td></tr><tr><td><span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span></td><td>22</td><td>12</td><td>-5.0</td><td>[-12.0, +1.0]</td><td>0.2031</td><td>2/40/6</td></tr><tr><td><span class="math" data-tex="T_{&#92;mathrm{deep}}" role="math"></span></td><td>51</td><td>52</td><td>+0.5</td><td>[-8.5, +9.5]</td><td>1.000</td><td>10/30/8</td></tr></tbody></table></div>
+        <p class="note">闭环编辑相对单轮编辑的严格命中率差为 <span class="math" data-tex="+17.50&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[+8.50,&#92;,+27.00]&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="p=9.38 &#92;times 10^{-4}" role="math"></span>。胜、平、负按母体统计，<span class="math" data-tex="Q_{&#92;mathrm{rob}}" role="math"></span> 采用最终实验的同组联合竞争口径。</p>
+      </div>
+      <div data-review="parts" hidden>
+        <div class="scroll" tabindex="0"><table id="energy"><thead><tr><th>能区</th><th>单轮·T</th><th>闭环·T</th><th>ΔT</th><th>单轮·TSM</th><th>闭环·TSM</th><th>ΔTSM</th><th>ΔTI/TCI</th></tr></thead><tbody><tr><td>深稳</td><td>51</td><td>52</td><td>+1</td><td>38</td><td>46</td><td>+8</td><td>-7</td></tr><tr><td>浅稳</td><td>50</td><td>84</td><td>+34</td><td>38</td><td>65</td><td>+27</td><td>+7</td></tr></tbody></table></div>
+        <div class="scroll" tabindex="0"><table id="sourceTable"><thead><tr><th>来源</th><th>单轮·F</th><th>单轮·T</th><th>闭环·F</th><th>闭环·T</th><th>配对ΔT</th><th>5组合计·F</th><th>5组合计·T</th></tr></thead><tbody><tr><td>母体 R</td><td>125</td><td>65</td><td>112</td><td>66</td><td>+1</td><td>582</td><td>278</td></tr><tr><td>历史子代 <span class="math" data-tex="F_i" role="math"></span></td><td>75</td><td>36</td><td>85</td><td>68</td><td>+32</td><td>400</td><td>265</td></tr><tr><td>新建 N</td><td>0</td><td>0</td><td>3</td><td>2</td><td>+2</td><td>18</td><td>12</td></tr><tr><td>首稿</td><td>188</td><td>99</td><td>139</td><td>97</td><td>-2</td><td>671</td><td>388</td></tr><tr><td>修订稿</td><td>0</td><td>0</td><td>61</td><td>39</td><td>+39</td><td>329</td><td>167</td></tr><tr><td>备用稿</td><td>12</td><td>2</td><td>0</td><td>0</td><td>-2</td><td>0</td><td>0</td></tr></tbody></table></div>
+        <p class="note">浅稳区的 TSM 与 TI/TCI 分别净增 27 和 7 个。编辑起点与稿件版本是两个重叠的分组维度，不能相加。</p>
+      </div>
+    </figure>
+    <div class="findings">
+      <p>单轮编辑相对化学替位提高 <strong>+21.50 pp</strong><span class="paired-p">（<span class="math" data-tex="p=2.97 &#92;times 10^{-3}" role="math"></span>）</span>，闭环编辑相对单轮编辑提高 <strong>+17.50 pp</strong><span class="paired-p">（<span class="math" data-tex="p=9.38 &#92;times 10^{-4}" role="math"></span>）</span>。</p>
+      <p>净增的 35 个严格命中中，34 个来自浅稳区。按编辑起点统计，历史子代 <span class="math" data-tex="F_i" role="math"></span> 续编净增 32 个，按稿件版本统计，修订稿净增 39 个。</p>
+      <p>深稳命中从 51 增至 52，高置信候选从 48 增至 49。两项差异均未达到显著水平。</p>
+    </div>
+  </div>
+  <p class="callout">第 3 组母体在实验前已抽定用于配对比较，实验中该组的闭环编辑产率恰好最高。单轮与闭环的产率差不能直接外推至其余四组。</p>
+  <details>
+    <summary>三次确认实验的评估密度与编辑来源</summary>
+    <div class="scroll" tabindex="0"><table id="stageTable"><thead><tr><th>阶段</th><th>单轮·T/F</th><th>单轮产率</th><th>闭环·T/F</th><th>闭环产率</th><th>评估密度比</th></tr></thead><tbody><tr><td>1</td><td>48/96</td><td>50.00%</td><td>58/96</td><td>60.42%</td><td>1 ∶ 1</td></tr><tr><td>2</td><td>78/100</td><td>78.00%</td><td>145/200</td><td>72.50%</td><td>2 ∶ 1</td></tr><tr><td>3</td><td>101/200</td><td>50.50%</td><td>136/200</td><td>68.00%</td><td>1 ∶ 1</td></tr></tbody></table></div>
+    <p>评估密度为闭环编辑与单轮编辑的正式评估次数之比。第 3 组从母体重新编辑与新建晶胞的命中数分别变化 <span class="math" data-tex="+1" role="math"></span> 和 <span class="math" data-tex="+2" role="math"></span>。在全部 5 组中，从第二个及以后子代继续编辑的命中数与正式评估次数之比为 122/183，新建晶胞为 12/18 = 66.7%。</p>
+  </details>
+
+  <h2 id="v31">静态诊断与编辑策略演进（v2–v5）</h2>
+  <p>早期实验检验静态诊断能否修复局部几何与组成风险，随后引入第二轮评估名额再分配、多分支编辑和跨轮反馈。不同阶段的母体与任务条件有所变化。</p>
+  <div class="split-tables">
+    <figure class="panel">
+      <figcaption>静态诊断工具的局部风险修复 <small>v3.1</small></figcaption>
+      <div class="scroll" tabindex="0"><table id="repair"><thead><tr><th>首稿风险</th><th>自审修订</th><th>仪器辅助</th><th>比率</th></tr></thead><tbody><tr><td>局部尺寸失配</td><td>1.88%</td><td>39.39%</td><td>21.0×</td></tr><tr><td>MP 已知配比</td><td>1.49%</td><td>69.14%</td><td>46.3×</td></tr></tbody></table></div>
+      <p class="note">两类局部风险的修复率均有提高。最终产率差异经 Holm 校正后未达到显著水平，最小 <span class="math" data-tex="p=0.3125" role="math"></span>。</p>
+    </figure>
+    <figure class="panel">
+      <figcaption>各版本策略演进对比 <small>v3.1 → v4 → v5</small></figcaption>
+      <div class="scroll" tabindex="0"><table id="evolution"><thead><tr><th>策略</th><th>评估</th><th>严格命中率</th></tr></thead><tbody><tr><td>v3.1 单轮编辑</td><td>96</td><td>11.46%</td></tr><tr><td>v4 单轮编辑</td><td>96</td><td>17.71%</td></tr><tr><td>v4 仪器辅助</td><td>96</td><td>20.83%</td></tr><tr><td>v4 名额再分配</td><td>324</td><td>25.31% → 30.56%</td></tr><tr><td>v5 闭环（5 组）</td><td>1,000</td><td>55.5%</td></tr></tbody></table></div>
+      <p class="note">前三种策略使用同一组新母体，各评估 96 次。跨阶段结果用于说明方法演进，不能直接归因于版本变化。</p>
+    </figure>
+  </div>
+  <details>
+    <summary>v2 配对、v3.1 固定实验与 Holm 校正、v4 评估名额分配</summary>
+    <p>v2 的两种策略在同一批 63 个母体上各评估 504 次，自审与仪器辅助分别命中 6 和 2 个填充相容候选，差值为 <span class="math" data-tex="-0.79&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="95&#92;%&#92;,&#92;mathrm{CI}&#92;,[-2.18, +0.00]&#92;,&#92;mathrm{pp}" role="math"></span>，<span class="math" data-tex="p=0.50" role="math"></span>。</p>
+    <p>v3.1 固定与动态实验合计评估 1,824 次，严格命中 415 个（22.75%）。按暴露风险的首稿位置计算修复率，自审与仪器辅助在尺寸失配上分别为 3/160 对 65/165，在 MP 已知配比上为 1/67 对 56/81。</p>
+    <div class="scroll" tabindex="0"><table id="fixed"><thead><tr><th>目标</th><th>策略</th><th><span class="math" data-tex="F" role="math"></span></th><th><span class="math" data-tex="E/F" role="math"></span></th><th><span class="math" data-tex="T" role="math"></span></th><th><span class="math" data-tex="T/F" role="math"></span></th><th>TSM</th><th><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></th><th><span class="math" data-tex="I" role="math"></span></th></tr></thead><tbody><tr><td>通用</td><td>单轮编辑</td><td>216</td><td>96.30%</td><td>65</td><td>30.09%</td><td>37</td><td>28</td><td>11</td></tr><tr><td>通用</td><td>自审修订</td><td>216</td><td>95.83%</td><td>59</td><td>27.31%</td><td>35</td><td>24</td><td>11</td></tr><tr><td>通用</td><td>仪器辅助</td><td>216</td><td>98.61%</td><td>62</td><td>28.70%</td><td>39</td><td>23</td><td>9</td></tr><tr><td>绝缘体类定向</td><td>单轮编辑</td><td>216</td><td>96.76%</td><td>45</td><td>20.83%</td><td>6</td><td>39</td><td>12</td></tr><tr><td>绝缘体类定向</td><td>自审修订</td><td>216</td><td>97.69%</td><td>44</td><td>20.37%</td><td>4</td><td>40</td><td>9</td></tr><tr><td>绝缘体类定向</td><td>仪器辅助</td><td>216</td><td>98.15%</td><td>41</td><td>18.98%</td><td>4</td><td>37</td><td>9</td></tr></tbody></table></div>
+    <p>在通用和绝缘体类定向任务中，分别将仪器辅助策略与单轮编辑、自审策略配对，对 10 项预设检验统一校正。</p>
+    <div class="scroll" tabindex="0"><table id="holm"><thead><tr><th>目标</th><th>对照</th><th>终点</th><th>配对母体数</th><th>各策略预算</th><th>差值(pp)</th><th>95%区间(pp)</th><th>原始<span class="math" data-tex="p" role="math"></span></th><th>Holm校正<span class="math" data-tex="p" role="math"></span></th></tr></thead><tbody><tr><td>通用</td><td>单轮编辑</td><td>T</td><td>54</td><td>216</td><td>-1.39</td><td>[-5.09, +2.31]</td><td>0.6836</td><td>1.000</td></tr><tr><td>通用</td><td>单轮编辑</td><td>I</td><td>54</td><td>216</td><td>-0.93</td><td>[-3.70, +1.39]</td><td>0.75</td><td>1.000</td></tr><tr><td>通用</td><td>单轮编辑</td><td>E</td><td>54</td><td>216</td><td>+2.31</td><td>[+0.46, +4.17]</td><td>0.0625</td><td>0.5625</td></tr><tr><td>通用</td><td>自审修订</td><td>T</td><td>54</td><td>216</td><td>+1.39</td><td>[-2.31, +5.09]</td><td>0.6836</td><td>1.000</td></tr><tr><td>通用</td><td>自审修订</td><td>I</td><td>54</td><td>216</td><td>-0.93</td><td>[-2.78, +0.93]</td><td>0.625</td><td>1.000</td></tr><tr><td>通用</td><td>自审修订</td><td>E</td><td>54</td><td>216</td><td>+2.78</td><td>[+0.93, +5.09]</td><td>0.03125</td><td>0.3125</td></tr><tr><td>绝缘体类定向</td><td>单轮编辑</td><td>I</td><td>54</td><td>216</td><td>-1.39</td><td>[-4.63, +1.39]</td><td>0.5625</td><td>1.000</td></tr><tr><td>绝缘体类定向</td><td>单轮编辑</td><td><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></td><td>54</td><td>216</td><td>-0.93</td><td>[-3.24, +1.39]</td><td>0.6875</td><td>1.000</td></tr><tr><td>绝缘体类定向</td><td>自审修订</td><td>I</td><td>54</td><td>216</td><td>+0.00</td><td>[-2.78, +2.78]</td><td>1.000</td><td>1.000</td></tr><tr><td>绝缘体类定向</td><td>自审修订</td><td><span class="math" data-tex="&#92;mathrm{TI}_{&#92;mathrm{fill}}" role="math"></span></td><td>54</td><td>216</td><td>-1.39</td><td>[-3.70, +0.46]</td><td>0.5</td><td>1.000</td></tr></tbody></table></div>
+    <p>v4 的新母体实验中，仪器辅助策略有 93 个修订稿进入静态筛选，17 个获得正式评估名额。</p>
+    <div class="scroll" tabindex="0"><table id="v4"><thead><tr><th>策略</th><th>F</th><th>E</th><th>T</th><th>T/F</th><th>TSM</th><th>I</th><th>K</th><th>美元/千T</th></tr></thead><tbody><tr><td>v3.1 单轮编辑</td><td>96</td><td>93</td><td>11</td><td>11.46%</td><td>4</td><td>2</td><td>0</td><td>50.85</td></tr><tr><td>v4 单轮编辑</td><td>96</td><td>96</td><td>17</td><td>17.71%</td><td>7</td><td>1</td><td>3</td><td>35.61</td></tr><tr><td>v4 仪器辅助</td><td>96</td><td>96</td><td>20</td><td>20.83%</td><td>12</td><td>4</td><td>1</td><td>39.03</td></tr></tbody></table></div>
+    <p>另一次实验固定候选集，在 324 次评估中重新分配 36 个名额，补测 22 个结构，严格命中率变化为 <span class="math" data-tex="+5.25&#92;,&#92;mathrm{pp}" role="math"></span>，去重后净增 13 个命中。</p>
+  </details>
+
+  <h2 id="cache">输入缓存、双速复审与计算开销</h2>
+  <p>共用指令前置并保留历史回复后，输入缓存命中率从 0.53% 升至 83.18%，闭环编辑的跨轮前缀复用率为 <strong>99.90%</strong>。各阶段的输入长度与调用方式也发生了变化。</p>
+  <div class="comparison-visuals">
+    <figure class="panel">
+      <figcaption>输入缓存命中率</figcaption>
+      <img src="assets/cache.svg" alt="单条文本请求与多轮消息请求的输入缓存命中率">
+    </figure>
+    <figure class="panel">
+      <figcaption>第 3 组的端到端吞吐率 <small>相对单轮编辑</small></figcaption>
+      <img src="assets/speed.svg" alt="第 3 组中闭环编辑实测与复审回放相对单轮编辑的端到端吞吐率">
+    </figure>
+  </div>
+  <p id="gears">自适应复审回放固定历史母体和首稿，仅改变复审决策与评估名额的分配。每轮均在复审全部完成后统一分配名额，因此减少复审批次未必等比例缩短总耗时。</p>
+  <div class="panel comparison" id="replay">
+    <div class="controls">
+      <label>范围<select id="scope"><option value="final">5 组合计</option><option value="pool3">第 3 组</option></select></label>
+      <label>终点<select id="endpoint"><option>T</option><option value="deep">深稳 T</option><option>I</option><option value="Qrob">竞争相稳健</option><option value="TI_fill">填充相容</option><option>K</option></select></label>
+      <label>估计口径<select id="estimate"><option value="point_pct">全部评估的点估计</option><option value="observed_pct">仅实测记录</option><option value="discount">缺测贡献减半</option></select></label>
+    </div>
+    <div class="scroll" tabindex="0">
+      <table id="sim"><thead><tr><th>复审策略</th><th>复审批次</th><th>首轮耗时（秒）</th><th>F/min</th><th>美元/千 F</th><th>美元/千 T</th><th>缓存命中率</th><th>缺测率</th><th id="metric">T/F</th><th>计数界限</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="note">自适应策略 C 与仅第二轮复审分别有 185 和 286 次评估缺少实测结果，严格命中率点估计为 49.65% 和 48.45%。计数下界和上界分别假定缺测记录全部失败和全部命中。回放费用为估算值。</p>
+  </div>
+  <details>
+    <summary>八种复审策略、缺测插补与费用估算</summary>
+    <p>对惯用胞判为非平庸的合规首稿，分别以 <span class="math" data-tex="+25" role="math"></span> 和 <span class="math" data-tex="+5&#92;,&#92;mathrm{meV/atom}" role="math"></span> 为静态分解能上限，记通过数量为 <span class="math" data-tex="H" role="math"></span> 和 <span class="math" data-tex="H_5" role="math"></span>。充分条件为 <span class="math" data-tex="H&#92;ge2" role="math"></span> 或 <span class="math" data-tex="H_5&#92;ge1" role="math"></span>。<span class="math" data-tex="u" role="math"></span> 表示该母体骨架已用的评估名额数。</p>
+    <p>A 在未满足充分条件或 <span class="math" data-tex="u&#92;ge3" role="math"></span> 时复审。B 在首轮只检查充分条件，后续跳过复审还要求 <span class="math" data-tex="u&lt;3" role="math"></span>，且上一轮至少一个子代和首个历史子代均有效、保存胞非平庸、弛豫分解能不高于 <span class="math" data-tex="-20&#92;,&#92;mathrm{meV/atom}" role="math"></span>。C 在 <span class="math" data-tex="H=0" role="math"></span> 或 <span class="math" data-tex="u&#92;ge4" role="math"></span> 时复审。</p>
+    <p>仅用首稿的策略不进行复审。固定轮次的三种策略分别仅在第二轮、仅在第三轮或在第二和第三轮复审。原闭环编辑策略在十个首稿都合规且 <span class="math" data-tex="H_5&#92;ge2" role="math"></span> 时跳过复审，实测复审 417 批，跳过 83 批。</p>
+    <p>回放只复用同一候选或初始几何完全相同且标签一致的记录。缺测结果按同一母体组、同一层且静态分组相同的实测首稿命中率估算。若无记录，先放宽到同一母体组中静态分组相同的首稿，再放宽到整个母体组。</p>
+    <p>仅第二轮复审时，严格命中率比闭环编辑实测值低 <span class="math" data-tex="7.05&#92;,&#92;mathrm{pp}" role="math"></span>。在全部 5 组和第 3 组中，首轮耗时分别减少 14.6% 和 32.8%。5 组合计每分钟提交 22.15 次评估，第 3 组的吞吐率为单轮编辑的 0.553 倍。</p>
+    <p>保留首稿费用并调整复审次数后，策略 C 与仅第二轮复审的费用分别为每千次评估 13.76 和 11.37 美元。压缩反馈后，策略 C 每千次评估约需 13.71 美元。省略解释文本后，仅第二轮复审每千次评估约需 9.79 美元。以上均为估算值。</p>
+  </details>
+  <p id="budget">v2 至 v5 模型费用实付合计 <strong>46.61 美元</strong>，含无模型对照共约 16.44 个计算单元（CU）。最终实验中两种使用模型的策略合计实付 16.04 美元，消耗约 1.22 CU，5 组的汇总结果已包含第 3 组。</p>
+  <div class="scroll" tabindex="0"><table id="armCost"><thead><tr><th>范围</th><th>策略</th><th>正式评估F</th><th>API笔数</th><th>实付美元</th><th>美元/千F</th><th>美元/千去重T</th><th>缓存读</th><th>F/min</th></tr></thead><tbody><tr><td>第 3 组</td><td>单轮编辑</td><td>200</td><td>123</td><td>1.0659608</td><td>5.33</td><td>10.55</td><td>84.06%</td><td>39.28</td></tr><tr class="current"><td>第 3 组</td><td><span class="pill-yes">闭环编辑</span></td><td>200</td><td>177</td><td>3.0066456</td><td>15.03</td><td>22.11</td><td>82.74%</td><td>18.25</td></tr><tr class="current"><td>5 组合计</td><td><span class="pill-yes">闭环编辑</span></td><td>1000</td><td>917</td><td>14.9765632</td><td>14.98</td><td>26.98</td><td>83.13%</td><td>20.83</td></tr></tbody></table></div>
+  <details id="ledger">
+    <summary>13 个阶段的实付账单与计算单元估算</summary>
+    <div class="scroll" tabindex="0"><table id="ledgerTable"><thead><tr><th>阶段</th><th>API笔数</th><th>美元</th><th>缓存读</th><th>估计CU</th></tr></thead><tbody><tr><td>v2 · 探针</td><td>24</td><td>0.4899284</td><td>63.05%</td><td>0.00</td></tr><tr><td>v2 · 中断</td><td>11</td><td>0.2449640</td><td>54.17%</td><td>0.10</td></tr><tr><td>v2 · 配对</td><td>509</td><td>9.1334576</td><td>67.70%</td><td>2.03</td></tr><tr><td>v3 · 探针</td><td>4</td><td>0.0188672</td><td>73.76%</td><td>0.00</td></tr><tr><td>v3 · 试点</td><td>196</td><td>2.4237996</td><td>70.04%</td><td>3.68</td></tr><tr><td>v3.1 · 确认</td><td>1254</td><td>10.3245352</td><td>80.85%</td><td>3.58</td></tr><tr><td>v4 · 评估名额再分配</td><td>0</td><td>0.0000000</td><td>—</td><td>0.43</td></tr><tr><td>v4 · 新面板</td><td>211</td><td>1.9452780</td><td>82.67%</td><td>0.29</td></tr><tr><td>v5 · 探针</td><td>34</td><td>0.6780824</td><td>82.64%</td><td>0.40</td></tr><tr><td>v5 · 阶段 1</td><td>145</td><td>1.8027836</td><td>83.69%</td><td>0.58</td></tr><tr><td>v5 · 阶段 2</td><td>280</td><td>3.5031932</td><td>84.22%</td><td>0.87</td></tr><tr><td>v5 · 终轮</td><td>1040</td><td>16.0425240</td><td>83.18%</td><td>1.22</td></tr><tr><td>v5 · 无 LLM 对照</td><td>0</td><td>0.0000000</td><td>—</td><td>3.27</td></tr></tbody></table></div>
+    <p>按记录计入探针、中断和启动失败，共用主机时段只计一次。未决费用上限 0.72 美元。早期单条文本的 1,204 笔记录折算约 46.09 美元，未并入总额。</p>
+    <p>最终实验中两种策略共请求 1,040 次，语法失败或截断 0 次。闭环编辑的轮内前缀复用率为 99.90%，每千次正式评估的模型费用由 v3.1 的 5.66 美元变为 14.98 美元。</p>
+  </details>
+  <details id="offcost">
+    <summary>无模型对照的计算记录</summary>
+    <p>两次 CPU 会话共 57.1 分钟，估计 3.27 CU，模型请求与费用均为零。仅当计算类别、晶格、元素次序及分数坐标完全相同时复用历史记录。</p>
+    <div class="scroll" tabindex="0"><table id="offbill"><thead><tr><th>策略</th><th>批次</th><th>补位</th><th>静态</th><th>历史复用</th><th>同轮复用</th><th>新计算</th><th>F</th><th>历史复用</th><th>同轮复用</th><th>新计算</th><th>秒</th></tr></thead><tbody><tr class="baseline"><td>化学替位</td><td>659</td><td>806</td><td>6590</td><td>748</td><td>0</td><td>5842</td><td>977</td><td>136</td><td>0</td><td>841</td><td>1644.5</td></tr><tr class="baseline"><td>开放启发式</td><td>500</td><td>0</td><td>5000</td><td>36</td><td>126</td><td>4838</td><td>1000</td><td>6</td><td>11</td><td>983</td><td>1253.2</td></tr></tbody></table></div>
+    <p>第 3 组的化学替位策略在第三轮只计入恢复运行后的耗时，未计入前置生成、环境准备和盲评。</p>
+  </details>
+  <details id="reproduce">
+    <summary>离线构建与费用记录</summary>
+    <p>在仓库根目录执行以下命令。构建与离线核验仅依赖 Python 标准库，浏览器测试另需 Playwright 与 Chromium。</p>
+    <pre><code>bash generate.sh --build-report
+bash generate.sh --verify
+bash generate.sh --test-report</code></pre>
+    <p>公开输入包括两组 v5 结果表、三张 v6 回放表、<code>data/baseline.json</code> 和 <code>data/crystals.js</code>。完整历史结构、每次请求的回执和内部会话记录未随仓分发。</p>
+    <p>以下为纳入费用核算的实验记录。</p>
+    <ul id="sources"></ul>
+  </details>
+</section>
+</main>
+<footer>
+  <div><span>CrystalEditor · Offline Research Report</span><a href="#overview">回到结果</a></div>
+</footer>
+</body>
+</html>
