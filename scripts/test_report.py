@@ -113,6 +113,10 @@ class ReceiptTests(unittest.TestCase):
                 self.assertNotRegex(path.read_text(), EXCLUDED_CLAIMS)
         readme = (ROOT / "README.md").read_text()
         self.assertIn("[本地离线报告](report.html)", readme)
+        report_intro = readme.split("## Interactive Report", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("、".join(TITLES) + "四个页面", report_intro)
+        for path in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
+            self.assertNotRegex(path.read_text(), r"局限与展望|#summary\b|TopoMatAgent")
         self.assertNotIn("github.io", readme)
         for phrase in (
             "死 A 根",
@@ -722,7 +726,8 @@ class BrowserTests(unittest.TestCase):
         text = protocol.inner_text()
         for phrase in (
             "评估协议",
-            "CHGNet 0.4.2",
+            "CHGNet 0.4.2 软件包",
+            "MPtrj 上预训练的 0.3.0 权重",
             "Materials Project（MP）",
             "XBERT",
             "TI/TCI、TSM 和 Trivial",
@@ -1322,6 +1327,30 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(page.is_disabled("#prevPage"), number == 1)
         self.assertEqual(page.is_disabled("#nextPage"), start + 8 >= total)
 
+    def candidate_csv(self, page, records):
+        """Compare every CSV column, including flags absent from earlier experiments."""
+        with page.expect_download() as captured:
+            page.click("#exportCsv")
+        download = captured.value
+        self.assertEqual(download.suggested_filename, "CrystalEditor-candidates.csv")
+        with download.path().open(encoding="utf-8-sig", newline="") as stream:
+            exported = list(csv.DictReader(stream))
+        fields = ("id", "final_formula", "stage", "arm", "pool", "root", "sg", "saved")
+        flags = ("E", "T", "T_fresh", "deep", "I", "TI_fill", "Qrob", "K")
+        self.assertEqual(len(exported), len(records))
+        for line, record in zip(exported, records, strict=True):
+            expected = {key: str(record[key]) for key in fields}
+            for key in flags:
+                value = record[key]
+                expected[key] = "" if value is None else str(int(value))
+            for column, key, scale in (
+                ("ed_meV_atom", "ed", 1000),
+                ("fmax_eV_A", "fmax", 1),
+                ("moment_mu_B", "moment", 1),
+            ):
+                self.assertEqual(float(line.pop(column)), record[key] * scale)
+            self.assertEqual(line, expected, record["id"])
+
     def candidate_filters(self, page):
         """Exercise filters, sorting, keyboard selection, empty results and CSV export."""
         rows = list(self.records.values())
@@ -1356,6 +1385,7 @@ class BrowserTests(unittest.TestCase):
             ]
             self.assertEqual(len(group), count)
             self.candidate_page(page, group)
+        self.candidate_csv(page, rows)
         page.fill("#query", "pool3")
         self.candidate_page(page, [r for r in rows if r["pool"] == "pool3"])
         page.fill("#query", "第 3 组")
@@ -1406,17 +1436,7 @@ class BrowserTests(unittest.TestCase):
         page.click("#nextPage")
         self.candidate_page(page, ordered, 2)
         # 从第 2 页下载也必须包含全部匹配项，并保持排序和未舍入的物理量。
-        with page.expect_download() as captured:
-            page.click("#exportCsv")
-        download = captured.value
-        self.assertTrue(download.suggested_filename.endswith(".csv"))
-        with download.path().open(encoding="utf-8-sig", newline="") as stream:
-            exported = list(csv.DictReader(stream))
-        self.assertEqual([r["id"] for r in exported], [r["id"] for r in ordered])
-        for line, r in zip(exported, ordered, strict=True):
-            self.assertEqual(line["stage"], r["stage"])
-            self.assertAlmostEqual(float(line["ed_meV_atom"]), r["ed"] * 1000)
-            self.assertEqual(int(line["T"]), r["T"])
+        self.candidate_csv(page, ordered)
         page.click("#reset")
         for query, key in (
             ("p30075", "root"),
@@ -1568,6 +1588,17 @@ class BrowserTests(unittest.TestCase):
         page.click("#home")
         self.assertTrue(page.evaluate("initial===model.toDataURL()"))
 
+    def check_anchor(self, page, link):
+        """Check that a fragment is visible below the sticky navigation bar."""
+        page.wait_for_function(
+            """hash=>{const el=document.querySelector(hash);
+          const b=el.getBoundingClientRect();
+          return location.hash===hash && b.height>0 && b.top<innerHeight &&
+            b.top>=document.querySelector('header').getBoundingClientRect().bottom-1;}""",
+            arg=link,
+        )
+        self.fit(page)
+
     def check_width(self, browser, width):
         """Open an isolated offline page and check every report view."""
         errors = []
@@ -1714,17 +1745,21 @@ class BrowserTests(unittest.TestCase):
                 )
                 if link == "#viewer":
                     self.arrived(page, "viewer")
-                page.wait_for_function(
-                    """hash=>{const el=document.querySelector(hash);
-                  const b=el.getBoundingClientRect();
-                  return location.hash===hash && b.height>0 && b.top<innerHeight &&
-                    b.top>=document.querySelector('header').getBoundingClientRect().bottom-1;}""",
-                    arg=link,
-                )
-                self.fit(page)
+                self.check_anchor(page, link)
+            # 刷新会收起附录并重新加载字体，配对结果和检视器都须留在导航栏下方。
+            page.evaluate(
+                """document.querySelectorAll("#experiments details").forEach(d => d.open = true)"""
+            )
+            for link in ("#paired", "#viewer"):
+                page.evaluate("hash => location.hash = hash", link)
+                self.check_anchor(page, link)
+                page.evaluate("document.fonts.ready")
+                page.reload()
+                page.evaluate("document.fonts.ready")
+                self.check_anchor(page, link)
             self.assertEqual(errors, [])
             print(
-                f"Editor offline {width}px: 4 tabs, {len(links)} links, 5 SVG, 61 elements, 10 strategy charts, 3 paired views, {count} formulas ({blocks} display), 60 comparisons, 36 simulations, 7 downloads (CSV + 3 CIF + 3 JSON) OK",
+                f"Editor offline {width}px: 4 tabs, {len(links)} links, 5 SVG, 61 elements, 10 strategy charts, 3 paired views, {count} formulas ({blocks} display), 60 comparisons, 36 simulations, 8 downloads (2 CSV + 3 CIF + 3 JSON) OK",
                 flush=True,
             )
         finally:

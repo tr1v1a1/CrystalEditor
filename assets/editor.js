@@ -693,7 +693,8 @@
     const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
     const lines = matches.map(r => [
       ...fields.map(key => r[key]), r.ed * 1000, r.fmax, r.moment,
-      ...Object.keys(flags).map(key => Number(r[key])),
+      // 早期记录缺少历史新颖性标记，空值与已判定的 0 须分开。
+      ...Object.keys(flags).map(key => r[key] === null ? "" : Number(r[key])),
     ].map(quote).join(","));
     const csv = "\uFEFF" + [columns.join(","), ...lines].join("\r\n") + "\r\n";
     saveFile("CrystalEditor-candidates.csv", csv, "text/csv;charset=utf-8");
@@ -738,6 +739,8 @@
     if (location.hash === "#summary") history.replaceState(null, "", "#overview");
     const target = $(location.hash.slice(1)) || $("overview");
     const view = target.closest("main>section") || $("overview");
+    // 刷新后折叠面板会改变正文高度。页内链接按锚点定位，整页仍沿用浏览器的滚动恢复。
+    history.scrollRestoration = target === view ? "auto" : "manual";
     $("nav").classList.remove("open");
     $("toggle").setAttribute("aria-expanded", "false");
     for (const e of all("main>section")) e.hidden = e !== view;
@@ -748,6 +751,10 @@
       if (target.matches("details")) target.open = true;
       const animate = smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches;
       target.scrollIntoView({behavior: animate ? "smooth" : "instant"});
+      // 首次载入字体可能改变上文的行数。仅当读者仍在原锚点时校正位置。
+      if (!animate) document.fonts.ready.then(() => {
+        if (location.hash === "#" + target.id) target.scrollIntoView({behavior: "instant"});
+      });
     }
   }
 

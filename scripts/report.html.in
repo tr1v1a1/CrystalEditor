@@ -114,7 +114,7 @@
       <span lang="en">Evaluation Protocol</span>
     </div>
     <p>
-      使用 CHGNet 0.4.2 进行结构弛豫与能量预测，以固定的 Materials Project（MP）相图为热力学参考，并使用 XBERT 对晶体进行 TI/TCI、TSM 和 Trivial 三分类。候选名单冻结后，使用 5,000 条参考记录核验组成与结构新颖性。
+      使用 CHGNet 0.4.2 软件包加载在 MPtrj 上预训练的 0.3.0 权重，进行结构弛豫与能量预测。热力学参考为固定的 Materials Project（MP）相图。XBERT 将晶体分为 TI/TCI、TSM 和 Trivial 三类。候选名单冻结后，使用 5,000 条参考记录核验组成与结构新颖性。
     </p>
     <p>
       S.U.N. 分别表示稳定性（Stability）、唯一性（Uniqueness）与新颖性（Novelty）。严格拓扑 S.U.N. 进一步要求候选通过终态质量检查，且保存胞的拓扑预测为非平庸。
@@ -211,7 +211,7 @@
   <p class="callout">全部指标基于冻结的代理评估记录。比较不同策略所用的带隙评分模型 $G_{\mathrm{eval}}$ 在去污染独立验证集（@@offtest@@ 条）上取得 $\mathrm{AUROC}=@@offauc@@$。该分数用于候选排序，不能确定实际带隙或拓扑性质。</p>
 
   <h2 id="viewer">候选结构检索与三维晶胞检视</h2>
-  <p>默认展示最终实验中闭环编辑的 @@total@@ 条记录，切换实验可检索全部 @@records@@ 条。选择一行即可比较母体、编辑初态与弛豫终态，并下载对应晶胞。</p>
+  <p>默认显示最终实验中闭环编辑的 @@total@@ 条评估记录。其中 @@delivered@@ 条通过交付检查，覆盖 @@deliveredFormulas@@ 种约化化学式。选择“全部记录”可检索跨实验的 @@records@@ 条记录。同一化学式可对应多个结构，记录数也不等于独立晶体数。选择一行可比较母体、编辑初态与弛豫终态。导出的 CSV 中，历史新颖性标记留空表示缺少记录，0 表示未满足该指标。</p>
   <div class="viewer-filters" role="group" aria-label="候选结构筛选与导出">
     <label>实验<select id="run">
       <option value="v5_react">闭环编辑 · 最终实验（@@total@@）</option>
@@ -394,7 +394,7 @@
     <figure class="panel">
       <figcaption>名单冻结后的带隙评分分布 <small>@@tis@@ 个填充相容候选</small></figcaption>
       <div id="gapScores" class="measures">@@bins@@</div>
-      <p class="note">在原始最终实验中，$G_{\mathrm{eval}}\ge0.50$ 的 @@high@@ 个候选来自 @@hroots@@ 个母体。@@toproot@@ 贡献 @@largest@@ 个，@@otherroot@@ 贡献 1 个。</p>
+      <p class="note">原终轮与加入无模型对照后的联合盲评分别拟合了带隙评分模型。晶胞检视器保留原实验的分数。原终轮中，$G_{\mathrm{eval}}\ge0.50$ 的 @@high@@ 个候选来自 @@hroots@@ 个母体。@@toproot@@ 贡献 @@largest@@ 个，@@otherroot@@ 贡献 1 个。</p>
     </figure>
   </article>
   <details id="purging">
@@ -602,12 +602,12 @@
       <div data-review="parts" hidden>
         @@energy@@
         @@source@@
-        <p class="note">浅稳区的 TSM 与 TI/TCI 分别净增 @@semis@@ 和 @@ins@@ 个。编辑起点与稿件版本是两个重叠的分组维度，不能相加。</p>
+        <p class="note">浅稳区的 TSM 与 TI/TCI 分别净增 @@semis@@ 和 @@ins@@ 个。能量区间、拓扑类别、编辑起点与稿件版本描述同一批候选，各维度的净增量不能相加。</p>
       </div>
     </figure>
     <div class="findings">
       <p>单轮编辑相对化学替位提高 <strong>@@singleGain@@ pp</strong><span class="paired-p">（$p=@@singleP@@$）</span>，闭环编辑相对单轮编辑提高 <strong>@@loopGain@@ pp</strong><span class="paired-p">（$p=@@loopP@@$）</span>。</p>
-      <p>净增的 @@delta@@ 个严格命中中，@@shallow@@ 个来自浅稳区。按编辑起点统计，历史子代 $F_i$ 续编净增 @@dF_i@@ 个，按稿件版本统计，修订稿净增 @@dpatch@@ 个。</p>
+      <p>严格命中净增 @@delta@@ 个，其中浅稳区净增 @@shallow@@ 个。按编辑起点统计，续编历史子代 $F_i$ 净增 @@dF_i@@ 个。闭环编辑的修订稿命中 @@dpatch@@ 个。被替换的首稿未逐一配对弛豫，无法据此估计复审的独立贡献。</p>
       <p>深稳命中从 @@singleDeep@@ 增至 @@loopDeep@@，高置信候选从 @@singleI@@ 增至 @@loopI@@。两项差异均未达到显著水平。</p>
     </div>
   </div>
@@ -666,7 +666,8 @@
     <div class="scroll" tabindex="0">
       <table id="sim"><thead><tr><th>复审策略</th><th>复审批次</th><th>首轮耗时（秒）</th><th>F/min</th><th>美元/千 F</th><th>美元/千 T</th><th>缓存命中率</th><th>缺测率</th><th id="metric">T/F</th><th>计数界限</th></tr></thead><tbody></tbody></table>
     </div>
-    <p class="note">自适应策略 C 与仅第二轮复审分别有 @@adaptiveMissing@@ 和 @@w2missing@@ 次评估缺少实测结果，严格命中率点估计为 @@adaptiveRate@@ 和 @@w2rate@@。计数下界和上界分别假定缺测记录全部失败和全部命中。回放费用为估算值。</p>
+    <p class="note">在全部 5 组中，自适应策略 C 与仅第二轮复审分别有 @@adaptiveMissing@@ 和 @@w2missing@@ 次评估缺少实测结果，严格命中率点估计为 @@adaptiveRate@@ 和 @@w2rate@@。计数下界和上界分别假定缺测记录全部失败和全部命中。</p>
+    <p class="note">闭环编辑一行列出实测值。其余策略的费用保留首稿开销、扣除省去的复审并补估新增复审，缓存命中率按压缩反馈情景估计。每千个严格命中的费用以严格命中数的点估计为分母，不随表中的终点选项切换。</p>
   </div>
   <details>
     <summary>八种复审策略、缺测插补与费用估算</summary>
@@ -677,7 +678,7 @@
     <p>仅第二轮复审时，严格命中率比闭环编辑实测值低 $@@gap@@\,\mathrm{pp}$。在全部 5 组和第 3 组中，首轮耗时分别减少 @@allsave@@ 和 @@pairsave@@。5 组合计每分钟提交 @@w2speed@@ 次评估，第 3 组的吞吐率为单轮编辑的 @@speed@@ 倍。</p>
     <p>保留首稿费用并调整复审次数后，策略 C 与仅第二轮复审的费用分别为每千次评估 @@adaptiveUnit@@ 和 @@mainunit@@ 美元。压缩反馈后，策略 C 每千次评估约需 @@adaptiveCompact@@ 美元。省略解释文本后，仅第二轮复审每千次评估约需 @@nowhy@@ 美元。以上均为估算值。</p>
   </details>
-  <p id="budget">v2 至 v5 模型费用实付合计 <strong>@@usd@@ 美元</strong>，含无模型对照共约 @@cu@@ 个计算单元（CU）。最终实验中两种使用模型的策略合计实付 @@bill@@ 美元，消耗约 @@finalcu@@ CU，5 组的汇总结果已包含第 3 组。</p>
+  <p id="budget">v2 至 v5 模型费用实付合计 <strong>@@usd@@ 美元</strong>，含无模型对照共约 @@cu@@ 个计算单元（CU）。其中最终实验两种使用模型的策略共付 @@bill@@ 美元，消耗约 @@finalcu@@ CU。5 组汇总已包含第 3 组，回放费用不计入实付总额。</p>
   @@armcost@@
   <details id="ledger">
     <summary>@@ledgerCount@@ 个阶段的实付账单与计算单元估算</summary>
@@ -697,7 +698,7 @@
     <pre><code>bash generate.sh --build-report
 bash generate.sh --verify
 bash generate.sh --test-report</code></pre>
-    <p>公开输入包括两组 v5 结果表、三张 v6 回放表、<code>data/baseline.json</code> 和 <code>data/crystals.js</code>。完整历史结构、每次请求的回执和内部会话记录未随仓分发。</p>
+    <p>报告使用 v5 <a href="docs/EDITOR_V5_FINAL.md">终轮实验</a>和<a href="docs/EDITOR_V5_NOLLM.md">无模型对照</a>的结果表、三张 <a href="docs/EDITOR_V6_FUSION_SIM.md">v6 回放表</a>、<code>data/baseline.json</code> 和已发布的 <code>data/crystals.js</code>。公开文件可重建网页。完整历史晶体库、模型请求与响应、去污染划分、盲评原始记录、完整编辑过程记录和逐请求费用回执未随仓分发。详见<a href="README.md">项目说明</a>与<a href="docs/USAGE.md">运行指南</a>。</p>
     <p>以下为纳入费用核算的实验记录。</p>
     <ul id="sources"></ul>
   </details>
